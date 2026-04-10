@@ -1,0 +1,109 @@
+---
+title: "Connect your Web3 wallet to eStories"
+description: "Connect MetaMask or any WalletConnect wallet to eStories via RainbowKit to unlock NFT minting, tipping, paywall payments, and Chainlink CRE verification."
+keywords: ["wallet", "MetaMask", "RainbowKit", "WalletConnect", "Base Sepolia", "Web3", "connect wallet"]
+---
+
+Connecting a Web3 wallet unlocks the blockchain layer of eStories: mint your stories as NFTs, tip creators with $STORY tokens, pay to access exclusive paywalled content, and cryptographically prove your story exists on Base L2. eStories uses RainbowKit, which supports MetaMask and 100+ WalletConnect-compatible wallets, so you can use whichever wallet you already have.
+
+## What connecting a wallet unlocks
+
+<CardGroup cols={2}>
+  <Card title="NFT minting" icon="hexagon">
+    Compile your stories into a digital book and mint it as an ERC721 NFT on Base L2 with IPFS storage via Pinata.
+  </Card>
+  <Card title="$STORY token" icon="coins">
+    Hold and use $STORY tokens for tips and paywall payments between creators and readers.
+  </Card>
+  <Card title="Tip creators" icon="hand-holding-dollar">
+    Send direct $STORY token tips to authors whose stories you value.
+  </Card>
+  <Card title="Paywall payments" icon="lock-open">
+    Pay to unlock exclusive paywalled stories using $STORY tokens.
+  </Card>
+  <Card title="Blockchain verification" icon="shield-check">
+    Your story's Chainlink CRE attestation proof is recorded on-chain — provable by anyone.
+  </Card>
+  <Card title="Unified account" icon="link">
+    Link your wallet to an existing Google account so either sign-in method works seamlessly.
+  </Card>
+</CardGroup>
+
+## Compatible wallets
+
+eStories supports any wallet that works with RainbowKit:
+
+- **MetaMask** — browser extension or mobile app
+- **Any WalletConnect-compatible wallet** — Coinbase Wallet, Rainbow, Trust Wallet, Ledger Live, and 100+ others
+
+If your wallet can connect to WalletConnect v2, it will work with eStories.
+
+## Connect your wallet
+
+<Steps>
+  <Step title="Open the nav dropdown">
+    Click your account avatar or the **Connect Wallet** button in the top-right navigation. If no wallet is linked yet, you'll see a "Connect Wallet" button in the dropdown.
+  </Step>
+  <Step title="Choose your wallet">
+    The RainbowKit modal appears. Select your wallet from the list — MetaMask, Coinbase Wallet, and other popular wallets are shown first. Scroll or search for others.
+  </Step>
+  <Step title="Approve the connection in your wallet">
+    Your wallet app or extension will prompt you to approve connecting to eStories. Review the request and confirm.
+  </Step>
+  <Step title="Sign the nonce message">
+    eStories will ask you to sign a short message in your wallet. This proves you own the address without creating a blockchain transaction — no gas is spent at this step.
+
+    <Note>
+      Signing a nonce is different from sending a transaction. It's a one-time cryptographic signature that proves you control the private key for your address. No ETH is transferred and nothing is written to the blockchain. The nonce expires after 5 minutes and can only be used once, preventing replay attacks.
+    </Note>
+  </Step>
+  <Step title="You're connected">
+    The nav dropdown now shows a green check mark and your shortened wallet address (e.g. `0x1a2b...3c4d`). You have full access to all wallet-gated features.
+  </Step>
+</Steps>
+
+## Add Base Sepolia testnet
+
+eStories currently runs on Base Sepolia (chain ID `84532`). If your wallet doesn't already have this network, you'll need to add it.
+
+Most wallets let you add a custom network from their settings. Use these values:
+
+| Field | Value |
+|---|---|
+| Network name | Base Sepolia |
+| Chain ID | `84532` |
+| Currency symbol | `ETH` |
+| RPC URL | `https://sepolia.base.org` |
+| Block explorer | `https://sepolia.basescan.org` |
+
+<Tip>
+  You'll need Base Sepolia ETH to pay for gas on transactions like NFT minting. Search for "Base Sepolia faucet" to find a faucet that distributes free testnet ETH — the official Base and Alchemy faucets both support Base Sepolia.
+</Tip>
+
+## Link your wallet to a Google account
+
+If you signed up with Google and want to also use a wallet (or vice versa), you can link both to a single eStories account.
+
+1. Sign in with whichever method you already use.
+2. Open your **Profile settings** and navigate to **Linked Accounts**.
+3. Click **Link Wallet** (or **Link Google**) and follow the prompts.
+
+Once linked, signing in with either your Google account or your wallet gives you access to the same profile, stories, and NFTs.
+
+## Disconnect your wallet
+
+To remove your wallet connection from eStories:
+
+1. Open your **Profile settings**.
+2. Navigate to **Linked Accounts**.
+3. Click **Disconnect Wallet** next to your wallet address.
+
+<Warning>
+  If your wallet is your only sign-in method (no linked Google account), disconnecting it will lock you out of your account. Link a Google account first if you want to keep access.
+</Warning>
+
+## Security
+
+- **Nonces expire in 5 minutes.** Each sign-in generates a unique, one-time nonce. After 5 minutes or after it has been used once, the nonce is invalid.
+- **Replay attacks are prevented.** Because nonces are single-use and time-limited, an intercepted signature cannot be reused to authenticate as you.
+- **Your private key never leaves your wallet.** eStories only receives your public address and the signature — never your private key or seed phrase.

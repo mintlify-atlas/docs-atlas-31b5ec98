@@ -1,0 +1,206 @@
+---
+title: "Chainlink CRE verification API endpoints"
+description: "Reference for POST /api/cre/trigger, /callback, and GET /api/cre/check — trigger Chainlink DON verification and read privacy-filtered verified story metrics."
+---
+
+The CRE (Compute Runtime Environment) endpoints connect the eStories backend to the Chainlink Decentralized Oracle Network. Verification is asynchronous: a trigger call starts the workflow, DON nodes run Gemini analysis in encrypted enclaves, reach consensus, write a minimal proof to `PrivateVerifiedMetrics.sol` on Base Sepolia, and then call the callback endpoint with full metrics for storage in Supabase. The check endpoint reads from both sources and applies author-based privacy filtering.
+
+<Info>
+  The `PrivateVerifiedMetrics` contract address on Base Sepolia is `0x158e08BCD918070C1703E8b84a6E2524D2AE5e4c`. On-chain storage contains only quality tier, threshold boolean, and keccak256 hashes — never raw scores or themes.
+</Info>
+
+---
+
+## POST /api/cre/trigger
+
+Starts the CRE verification workflow for a story. The authenticated user must be the story's author. The endpoint validates ownership, creates a verification log entry, and asynchronously dispatches the request to the deployed CRE workflow (or falls back to a direct Gemini analysis in development when `CRE_WORKFLOW_URL` is not set).
+
+Stories that are already verified or have a pending verification return `409 Conflict`.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="storyId" type="string" required>
+      UUID of the story to verify. The authenticated user must own this story, the story must have non-empty content, and the author must have a wallet address on record.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` when the verification workflow was successfully dispatched.
+    </ResponseField>
+
+    <ResponseField name="workflowRunId" type="string">
+      Server-generated run identifier in the format `wf_<timestamp>_<random>`. Use this to correlate verification logs.
+    </ResponseField>
+
+    <ResponseField name="message" type="string">
+      `"Verification started"`.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/cre/trigger \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{"storyId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `storyId` missing |
+| `400` | Story has no content |
+| `400` | Author wallet address not set on the user record |
+| `403` | Authenticated user does not own the story |
+| `404` | Story not found |
+| `409` | Story is already verified |
+| `409` | Verification is already pending |
+
+---
+
+## POST /api/cre/callback
+
+Receives full metrics from CRE DON nodes via `ConfidentialHTTPClient` after DON consensus. This endpoint is **not called by API users** — it is called by each Chainlink DON node independently after completing analysis.
+
+Authentication uses the `X-CRE-Callback-Secret` request header, validated with a timing-safe comparison against the `CRE_CALLBACK_SECRET` environment variable. The endpoint is idempotent (upserts on `story_id`) so that multiple DON node calls produce the same outcome and always return `{ "success": true }` to maintain DON consensus.
+
+<Warning>
+  Do not call this endpoint directly. Invalid or missing secrets cause the payload to be silently discarded.
+</Warning>
+
+**Request headers**
+
+| Header | Value |
+|---|---|
+| `X-CRE-Callback-Secret` | Secret configured on the CRE DON workflow |
+
+**Request body fields** (sent by DON nodes):
+
+| Field | Type | Description |
+|---|---|---|
+| `storyId` | `string` | UUID of the story |
+| `significanceScore` | `number` | 0–100 significance score |
+| `emotionalDepth` | `number` | 1–5 emotional depth |
+| `qualityScore` | `number` | 0–100 writing quality score |
+| `wordCount` | `number` | Exact word count |
+| `themes` | `string[]` | Up to 10 verified themes |
+| `qualityTier` | `number` | 1–5 quality tier derived from `qualityScore` |
+| `meetsQualityThreshold` | `boolean` | `true` if `qualityScore >= 70` |
+| `metricsHash` | `string` | keccak256 hash of the metrics |
+| `txHash` | `string` | On-chain transaction hash from KeystoneForwarder |
+
+All numeric values are clamped server-side to their valid ranges before storage.
+
+**Response:** Always `{ "success": true }`.
+
+---
+
+## POST /api/cre/check
+
+Reads verification status and metrics for a story. The response shape varies based on whether the authenticated caller is the story's author:
+
+- **Author:** full metrics (scores, themes, attestation IDs) plus the public proof
+- **Non-author:** public proof only (`qualityTier`, `meetsQualityThreshold`)
+
+The endpoint checks three sources in order: Supabase cache (populated by the callback), the new `PrivateVerifiedMetrics` contract, and the legacy `VerifiedMetrics` contract for backward compatibility.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="storyId" type="string" required>
+      UUID of the story to check.
+    </ParamField>
+  </Tab>
+  <Tab title="Author response">
+    <ResponseField name="verified" type="boolean">
+      `true` if the story has been verified.
+    </ResponseField>
+
+    <ResponseField name="isAuthor" type="boolean">
+      `true` — the caller is the story author.
+    </ResponseField>
+
+    <ResponseField name="metrics" type="object">
+      Full verified metrics. Present only when `verified` is `true` and the caller is the author.
+      <Expandable title="metrics fields">
+        <ResponseField name="significance_score" type="number">
+          0–100 significance score.
+        </ResponseField>
+        <ResponseField name="emotional_depth" type="number">
+          1–5 emotional depth.
+        </ResponseField>
+        <ResponseField name="quality_score" type="number">
+          0–100 writing quality score.
+        </ResponseField>
+        <ResponseField name="word_count" type="number">
+          Word count of the analyzed story.
+        </ResponseField>
+        <ResponseField name="verified_themes" type="string[]">
+          Themes identified by the CRE workflow.
+        </ResponseField>
+        <ResponseField name="cre_attestation_id" type="string | null">
+          Chainlink attestation identifier.
+        </ResponseField>
+        <ResponseField name="on_chain_tx_hash" type="string | null">
+          Transaction hash of the on-chain proof write.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="proof" type="object">
+      Privacy-preserving proof available to all callers.
+      <Expandable title="proof fields">
+        <ResponseField name="qualityTier" type="number">
+          1–5 quality tier.
+        </ResponseField>
+        <ResponseField name="meetsQualityThreshold" type="boolean">
+          `true` if quality score is 70 or above.
+        </ResponseField>
+        <ResponseField name="metricsHash" type="string | null">
+          keccak256 hash of the full metrics.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Tab>
+  <Tab title="Public response">
+    <ResponseField name="verified" type="boolean">
+      `true` if the story has been verified.
+    </ResponseField>
+
+    <ResponseField name="isAuthor" type="boolean">
+      `false` — the caller is not the story author.
+    </ResponseField>
+
+    <ResponseField name="proof" type="object">
+      <Expandable title="proof fields">
+        <ResponseField name="qualityTier" type="number">
+          1–5 quality tier.
+        </ResponseField>
+        <ResponseField name="meetsQualityThreshold" type="boolean">
+          `true` if quality score is 70 or above.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/cre/check \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{"storyId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}'
+    ```
+  </Tab>
+</Tabs>
+
+**Unverified response**
+
+```json
+{ "verified": false }
+```
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `storyId` missing |

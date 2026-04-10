@@ -1,0 +1,98 @@
+---
+title: "Signing in to eStories: Google and wallet auth"
+description: "eStories supports two sign-in methods — Google OAuth for a familiar experience and Web3 wallet signing for decentralized identity."
+keywords: ["authentication", "Google OAuth", "wallet", "RainbowKit", "nonce", "sign in", "Web3"]
+---
+
+eStories gives you two independent ways to sign in: Google OAuth for a standard login experience, and Web3 wallet signing for a fully decentralized identity. You can use either method on its own, or link both to a single account.
+
+## Sign-in methods
+
+<Tabs>
+  <Tab title="Google sign-in">
+    Signing in with Google uses standard OAuth — the same flow you've seen on thousands of other sites.
+
+    <Steps>
+      <Step title="Click 'Sign in with Google'">
+        From the eStories landing page or any sign-in prompt, select **Sign in with Google**.
+      </Step>
+      <Step title="Complete Google login">
+        You'll be redirected to Google's login page. Sign in with your Google account as usual.
+      </Step>
+      <Step title="Return to eStories">
+        Google redirects you back to eStories automatically. Your session is active immediately — no additional steps required.
+      </Step>
+    </Steps>
+
+    Your session is managed by Supabase and stays active until you sign out or the session expires.
+  </Tab>
+  <Tab title="Wallet sign-in">
+    Signing in with a Web3 wallet proves you own a wallet address by signing a message — no ETH is spent, and nothing is posted to the blockchain.
+
+    <Steps>
+      <Step title="Click 'Connect Wallet'">
+        From the sign-in prompt or the navigation bar, select **Connect Wallet**.
+      </Step>
+      <Step title="Select your wallet in RainbowKit">
+        A wallet selection modal appears. Choose from MetaMask, Coinbase Wallet, WalletConnect, or any other compatible wallet.
+      </Step>
+      <Step title="Sign the message">
+        Your wallet will prompt you to sign a short text message containing a one-time nonce. This is a **signature, not a transaction** — it costs no ETH and does not interact with any smart contract.
+      </Step>
+      <Step title="You're signed in">
+        eStories verifies your signature and issues a session token. Your account is tied to your wallet address.
+      </Step>
+    </Steps>
+
+    <Info>
+      You have 5 minutes to sign the message after clicking Connect Wallet. If the prompt times out or you dismiss it, simply click Connect Wallet again to get a fresh nonce.
+    </Info>
+
+    Your wallet session stays active for 7 days. After that, you'll be asked to sign in again.
+  </Tab>
+</Tabs>
+
+## What wallet signing means for you
+
+When you sign in with a wallet, eStories asks your wallet to sign a text message — not a transaction. Here's what that means in practice:
+
+- **No ETH is spent.** Signing a message is free. No gas fees, no on-chain activity.
+- **You prove ownership.** The signature proves your wallet address belongs to you without sharing your private key.
+- **The nonce is one-time-use.** The message you sign contains a unique nonce that expires after 5 minutes and can only be used once, preventing replay attacks.
+- **Your session lasts 7 days.** After that, sign in again with the same wallet.
+
+## Linking your Google account and wallet
+
+You can connect both a Google account and a wallet to a single eStories account. Once linked, either method signs you in to the same profile, stories, and vault.
+
+To link accounts:
+
+1. Sign in with either method.
+2. Open the navigation dropdown (top right, where your avatar or wallet address appears).
+3. Go to **Account Settings**.
+4. Under **Linked Accounts**, connect the other sign-in method.
+
+Once linked, your Google email and wallet address both point to the same account.
+
+## Session management
+
+- Your session is stored in your browser. Closing the tab does not sign you out.
+- Signing out clears your session from the browser and also wipes vault keys from memory — your encrypted stories cannot be accessed until you sign in and unlock the vault again.
+- If you sign in on a new device or browser, your vault-encrypted stories will not be available until the vault is set up on that device (cloud sync for vault is coming in a future update).
+
+## Common errors
+
+<AccordionGroup>
+  <Accordion title='"Nonce expired"'>
+    The 5-minute window to sign the wallet message has passed. Click **Connect Wallet** again to generate a fresh nonce and restart the signing process.
+  </Accordion>
+  <Accordion title='"Wallet not found"'>
+    No compatible wallet extension was detected in your browser. Install [MetaMask](https://metamask.io) or another EVM-compatible wallet, then refresh the page and try again.
+  </Accordion>
+  <Accordion title='"Wrong network"'>
+    Your wallet is connected to a different blockchain network than eStories expects. Switch your wallet to **Base Sepolia** and try connecting again. In MetaMask, you can change the network from the network selector at the top of the extension.
+  </Accordion>
+  <Accordion title="Google sign-in redirects back with an error">
+    This can happen if your browser blocks third-party cookies or pop-ups. Make sure pop-ups are allowed for `estories.app` and try again. If the issue persists, try a different browser or contact support at support@estories.app.
+  </Accordion>
+</AccordionGroup>

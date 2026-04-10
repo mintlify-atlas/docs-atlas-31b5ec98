@@ -1,0 +1,361 @@
+---
+title: "Auth API endpoints: wallet login and account linking"
+description: "API reference for wallet authentication (nonce generation + login), OAuth callback, onboarding, and account linking between Google and wallet."
+---
+
+The auth endpoints cover the full eStories authentication surface: nonce generation and wallet-signature login, Google OAuth callback handling, new-user onboarding, and the three-step account linking flow that lets users merge a Google account with a wallet account (or vice versa).
+
+<Info>
+  `GET /api/auth/nonce` and `GET /api/auth/callback` do not require a Bearer token — they are part of the token acquisition flow itself.
+</Info>
+
+---
+
+## GET /api/auth/nonce
+
+Generates a server-side nonce for wallet signature replay prevention. The nonce is a UUID stored server-side with a **5-minute expiry** and is single-use — consuming it in `/api/auth/login` invalidates it immediately.
+
+<Tabs>
+  <Tab title="Query parameters">
+    <ParamField query="address" type="string" required>
+      The wallet address that will sign the nonce, lowercased. Example: `0xabc123...`
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="message" type="string">
+      The full human-readable message the wallet must sign. Includes the site name, wallet address, nonce UUID, ISO timestamp, and expiry time.
+    </ResponseField>
+
+    <ResponseField name="nonce" type="string">
+      The UUID nonce embedded in `message`. Store this for reference if needed.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl "https://estories.app/api/auth/nonce?address=0xYourWalletAddress"
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `address` query parameter missing |
+
+---
+
+## POST /api/auth/login
+
+Verifies a wallet signature against the stored nonce and issues a custom wallet JWT on success. No prior authentication is required — this endpoint is how wallet users obtain their Bearer token.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="address" type="string" required>
+      The wallet address, as provided to `/api/auth/nonce`.
+    </ParamField>
+
+    <ParamField body="signature" type="string" required>
+      Hex-encoded wallet signature of the `message` returned by `/api/auth/nonce`. Must be a valid `0x`-prefixed hex string.
+    </ParamField>
+
+    <ParamField body="message" type="string" required>
+      The full message string returned by `/api/auth/nonce`. The server re-derives the nonce from this string for replay prevention.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on successful authentication.
+    </ResponseField>
+
+    <ResponseField name="user" type="object">
+      The user record from Supabase. New users have `is_onboarded: false` and should be directed through `/api/auth/onboarding`.
+      <Expandable title="user fields">
+        <ResponseField name="id" type="string">
+          Internal UUID of the user.
+        </ResponseField>
+        <ResponseField name="wallet_address" type="string">
+          Lowercased wallet address.
+        </ResponseField>
+        <ResponseField name="auth_provider" type="string">
+          `"wallet"`, `"google"`, or `"both"`.
+        </ResponseField>
+        <ResponseField name="is_onboarded" type="boolean">
+          `false` for newly created accounts.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="wallet_token" type="string">
+      HS256 JWT signed with `JWT_SECRET`. Valid for 7 days. Use as the Bearer token on all subsequent requests.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{
+        "address": "0xYourWalletAddress",
+        "signature": "0xSignatureHex",
+        "message": "<full message from /api/auth/nonce>"
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | Any of `address`, `signature`, or `message` missing |
+| `400` | `signature` is not a valid hex string |
+| `401` | Wallet signature verification failed |
+| `401` | Nonce is invalid, expired, or already used |
+
+---
+
+## GET /api/auth/callback
+
+OAuth redirect handler invoked by Supabase after Google OAuth completes. The endpoint validates the redirect URL against an allowed-origin whitelist and exchanges the OAuth code for a session. This endpoint is called by the OAuth provider, not by your code directly.
+
+---
+
+## POST /api/auth/onboarding
+
+Completes profile setup for a newly authenticated user. Sets `name`, `username`, and `email`, marks `is_onboarded: true`, and sends a welcome email via Resend (fire-and-forget). The authenticated user ID must match the `userId` in the request body.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="userId" type="string" required>
+      UUID of the user being onboarded. Must match the authenticated user's ID.
+    </ParamField>
+
+    <ParamField body="name" type="string" required>
+      Display name. Minimum 2 characters.
+    </ParamField>
+
+    <ParamField body="username" type="string" required>
+      Unique username. 3–20 characters, letters/numbers/underscores only (`^[a-zA-Z0-9_]{3,20}$`).
+    </ParamField>
+
+    <ParamField body="email" type="string" required>
+      Email address. Must be a valid email format.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="user" type="object">
+      The updated user record with `is_onboarded: true`.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/auth/onboarding \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "userId": "uuid-of-authenticated-user",
+        "name": "Alex Rivera",
+        "username": "alex_writes",
+        "email": "alex@example.com"
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | Any required field missing |
+| `400` | `name` shorter than 2 characters |
+| `400` | `username` fails regex validation |
+| `400` | `email` fails format check |
+| `403` | `userId` does not match authenticated user |
+| `409` | `username` is already taken |
+
+---
+
+## POST /api/auth/initiate-link
+
+Starts the Google-to-wallet account linking flow. The caller must prove wallet ownership by providing a wallet signature of a custom message. On success, returns a short-lived HMAC-signed linking token that is passed to the OAuth flow and later consumed by `/api/auth/link-google`.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="userId" type="string" required>
+      UUID of the wallet user initiating the link.
+    </ParamField>
+
+    <ParamField body="walletAddress" type="string" required>
+      Wallet address that must match the `wallet_address` on the user record.
+    </ParamField>
+
+    <ParamField body="signature" type="string" required>
+      Hex-encoded wallet signature proving ownership.
+    </ParamField>
+
+    <ParamField body="message" type="string" required>
+      The message that was signed.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="linkingToken" type="string">
+      HMAC-signed token encoding `userId` and `walletAddress`. Pass this through the OAuth redirect state and submit it to `/api/auth/link-google` after OAuth completes.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/auth/initiate-link \
+      -H "Content-Type: application/json" \
+      -d '{
+        "userId": "uuid",
+        "walletAddress": "0xYourWalletAddress",
+        "signature": "0xSignatureHex",
+        "message": "Link my Google account to eStories wallet 0x..."
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | Any required field missing |
+| `400` | `signature` is not a valid hex string |
+| `401` | Wallet signature verification failed |
+| `403` | `walletAddress` does not match the user record |
+| `404` | User not found |
+| `409` | Google account already linked to this user |
+
+---
+
+## POST /api/auth/link-account
+
+Links a wallet to an existing Google-authenticated account. The caller must provide a valid wallet signature to prove ownership of the wallet before it is written to the user record.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="userId" type="string" required>
+      UUID of the authenticated Google user.
+    </ParamField>
+
+    <ParamField body="walletAddress" type="string" required>
+      Wallet address to link to the account.
+    </ParamField>
+
+    <ParamField body="signature" type="string" required>
+      Hex-encoded wallet signature proving ownership.
+    </ParamField>
+
+    <ParamField body="message" type="string" required>
+      The message that was signed.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="user" type="object">
+      Updated user record with `auth_provider: "both"` and `wallet_address` set.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/auth/link-account \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "userId": "uuid",
+        "walletAddress": "0xNewWalletAddress",
+        "signature": "0xSignatureHex",
+        "message": "Link wallet to eStories account"
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `userId` missing or wallet linking fields incomplete |
+| `400` | `signature` is not a valid hex string |
+| `401` | Wallet signature verification failed |
+| `403` | Authenticated user ID does not match `userId` |
+| `409` | Wallet address is already linked to a different account |
+
+---
+
+## POST /api/auth/link-google
+
+Completes the Google OAuth linking flow for an existing wallet user. Requires a valid linking token generated by `/api/auth/initiate-link` — this token proves the wallet user consented to the linking before OAuth began, preventing account takeover attacks.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="existingUserId" type="string" required>
+      UUID of the wallet-based user account to link to.
+    </ParamField>
+
+    <ParamField body="googleId" type="string" required>
+      Google user ID from the completed OAuth session.
+    </ParamField>
+
+    <ParamField body="linkingToken" type="string" required>
+      HMAC-signed token from `/api/auth/initiate-link`. Verified server-side; must match `existingUserId` and the stored wallet address.
+    </ParamField>
+
+    <ParamField body="googleEmail" type="string">
+      Google account email. Used to populate `email` if not already set.
+    </ParamField>
+
+    <ParamField body="googleAvatar" type="string">
+      Google avatar URL. Used to populate `avatar` if not already set.
+    </ParamField>
+
+    <ParamField body="googleName" type="string">
+      Google display name. Used to populate `name` if not already set.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="user" type="object">
+      Updated user record with `auth_provider: "both"` and `google_id` set.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/auth/link-google \
+      -H "Content-Type: application/json" \
+      -d '{
+        "existingUserId": "uuid",
+        "googleId": "google-oauth-uid",
+        "linkingToken": "<token from initiate-link>",
+        "googleEmail": "user@gmail.com"
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `existingUserId` or `googleId` missing |
+| `401` | `linkingToken` missing |
+| `401` | `linkingToken` is invalid or expired |
+| `403` | Token's `userId` does not match `existingUserId` |
+| `403` | Token's wallet address does not match the user record |
+| `404` | User not found |
+| `409` | Google account already linked to a different user |

@@ -1,0 +1,105 @@
+---
+title: "How eStories encrypts and protects your stories"
+description: "eStories encrypts stories on your device with AES-256-GCM before cloud sync. Your PIN-derived key never leaves the browser and cannot be recovered by eStories."
+keywords: ["encryption", "AES-256-GCM", "vault", "PIN", "zero-knowledge", "IndexedDB", "privacy"]
+---
+
+eStories encrypts your stories directly in your browser before saving them anywhere. When the vault is enabled, the server never receives your plaintext content — only ciphertext that only your PIN-derived key can unlock. This page explains how that works and what it means for you as a user.
+
+## Zero-knowledge design
+
+When you write a story with the vault enabled, eStories encrypts it on your device using the Web Crypto API before the data is stored anywhere. The eStories server receives only encrypted bytes — it has no way to read your content, and neither does anyone else without your PIN.
+
+Your PIN is used entirely within your browser. It is never transmitted to eStories or any third party.
+
+## The encryption chain
+
+When you set up your vault, eStories creates a layered key structure designed so that your PIN is never stored directly and your story data is protected by a strong random key.
+
+<Steps>
+  <Step title="Your PIN derives a key encryption key (KEK)">
+    eStories runs your PIN through PBKDF2 with 100,000 iterations and a random salt. This produces a Key Encryption Key (KEK). The high iteration count makes it computationally expensive to guess PINs by brute force.
+  </Step>
+  <Step title="The KEK wraps your data encryption key (DEK)">
+    A random AES-256 Data Encryption Key (DEK) is generated for your vault. The KEK encrypts (wraps) this DEK using AES-KW, and the wrapped DEK is stored in your browser's IndexedDB. The DEK itself is never written to disk — only its encrypted form.
+  </Step>
+  <Step title="The DEK encrypts each story">
+    Every story is encrypted individually using AES-256-GCM with a fresh random 12-byte initialization vector (IV). The ciphertext and IV are stored together in IndexedDB.
+  </Step>
+</Steps>
+
+## DEK lifecycle
+
+The DEK exists in memory only while your vault is unlocked. It is never written to persistent storage in plaintext.
+
+<CardGroup cols={2}>
+  <Card title="Vault locked" icon="lock">
+    No DEK in memory. Stories cannot be decrypted. You must enter your PIN to unlock.
+  </Card>
+  <Card title="Vault unlocked" icon="lock-open">
+    DEK held in memory. Stories decrypt automatically as you read them. Signing out clears the DEK immediately.
+  </Card>
+</CardGroup>
+
+When you sign out of eStories, vault keys are wiped from memory before your session is cleared — even if you forget to lock the vault manually.
+
+## PIN security
+
+<Warning>
+  Your PIN never leaves your browser. eStories cannot recover or reset your PIN. If you lose your PIN, you permanently lose access to your vault-encrypted stories. There is no recovery mechanism.
+</Warning>
+
+<Tip>
+  Store your PIN somewhere safe — a password manager is ideal. Treat it with the same care as a password to your most sensitive data.
+</Tip>
+
+A SHA-256 hash of your PIN (combined with your salt) is stored locally to let eStories quickly check whether you've entered the right PIN before attempting the full key derivation. This hash cannot be reversed to obtain your PIN.
+
+## Local storage
+
+Encrypted stories are stored in your browser's IndexedDB under the database name `estory-vault`. This is a browser-native storage area — separate from cookies or `localStorage` — that persists across sessions until you clear browser data or uninstall the vault.
+
+Each encrypted story record contains:
+- The ciphertext (AES-256-GCM encrypted story content)
+- The initialization vector (IV) used for that specific encryption
+- Encrypted title and metadata (each encrypted separately with their own IVs)
+- A SHA-256 checksum for integrity verification
+
+## Offline access
+
+Once your vault is unlocked, eStories can display your encrypted stories without an internet connection. The browser IndexedDB holds all the ciphertext, and the DEK is already in memory — no server round-trip is needed to read your own stories.
+
+## Cloud save vs vault
+
+eStories uses a dual-write approach:
+
+| | Cloud save | Vault |
+|---|---|---|
+| **Where stored** | eStories server (Supabase) | Your browser (IndexedDB) |
+| **Authoritative for sync** | Yes | No |
+| **Encrypted client-side** | No | Yes |
+| **Accessible offline** | No | Yes (when unlocked) |
+| **Blocks saving** | Only if it fails | Never — additive |
+
+Cloud save happens first and is the source of truth for cross-device sync. The vault save happens in parallel and does not block your story from being saved to the cloud. Both copies are kept in sync.
+
+## What is not encrypted by default
+
+<Info>
+  Client-side vault encryption applies to story content. Other parts of your account are handled differently.
+</Info>
+
+- **Story content** in the vault: encrypted with AES-256-GCM on your device
+- **Story title and metadata**: also encrypted in vault records — each with its own IV
+- **Publicly published content**: if you publish a story publicly, its content becomes readable by others — the vault copy remains encrypted, but the published version is not
+- **Your account info** (username, bio, avatar): stored on the server without client-side encryption
+
+## On-chain data: what goes to the blockchain
+
+When you use Chainlink CRE verification for a story, eStories records a proof on-chain via the PrivateVerifiedMetrics contract. Only the following is written to the blockchain:
+
+- A quality tier (e.g., Bronze, Silver, Gold)
+- A threshold boolean (pass/fail)
+- Keccak256 hashes derived from your story
+
+**No plaintext story content ever goes on-chain.** Full analysis scores and themes are stored in Supabase, visible only to you as the author.

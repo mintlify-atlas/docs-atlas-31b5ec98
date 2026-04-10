@@ -1,0 +1,76 @@
+---
+title: "Mint your story collection as an NFT book"
+description: "Step-by-step guide to compiling your stories into a digital book and minting it as an ERC721 NFT on Base L2 with permanent IPFS storage via Pinata."
+keywords: ["NFT minting", "ERC721", "story book", "IPFS", "Pinata", "Base Sepolia", "mint fee", "ERC2981 royalties"]
+---
+
+eStories lets you turn your writing into a permanent digital artifact. A "book" is a curated collection of your stories — compiled, uploaded to IPFS for decentralized storage, and minted as an ERC721 NFT on Base L2 via the `StoryNFT` contract. Once minted, the NFT is owned by your wallet and lives on the blockchain independently of eStories.
+
+<Note>
+  NFT minting is currently on **Base Sepolia testnet**. Mainnet deployment is planned once the platform reaches 100+ active users. Testnet NFTs have no monetary value.
+</Note>
+
+## What you're minting
+
+Each NFT represents a "book" — a curated collection of your stories. The NFT metadata (title, description, and a link to your story content) is stored on IPFS via Pinata, so it remains accessible even if eStories goes offline. On-chain, the NFT records your wallet address as the owner and the IPFS URI as the token URI.
+
+The contract is named `EStory Collections` with the symbol `ESTORY`. Royalties are set to 5% under the ERC2981 standard, meaning any secondary marketplace sale that supports ERC2981 will route 5% back to the royalty receiver configured at deployment.
+
+## Prerequisites
+
+Before you can mint, make sure:
+
+- Your wallet is connected and set to the **Base Sepolia** network (chain ID `84532`)
+- You have at least **0.001 ETH** in Base Sepolia ETH to cover the mint fee
+- You have a small additional amount of Base Sepolia ETH for **gas** (transaction fees)
+
+<Warning>
+  You need real Base Sepolia ETH to complete a mint — this is testnet ETH, not mainnet ETH, but it still requires gas. Search for a "Base Sepolia faucet" to get free testnet ETH if your balance is zero.
+</Warning>
+
+## Minting your book
+
+<Steps>
+  <Step title="Create a story collection">
+    From your library, select the stories you want to include and add them to a collection. Collections let you group related stories — chapters of a memoir, a series of essays, a thematic anthology. You can add or remove stories from a collection at any time before compiling.
+  </Step>
+  <Step title="Compile into a book">
+    Open the collection and click **Compile into Book**. Give your book a title and a description. This is the metadata that will be stored alongside the NFT and visible to anyone who looks up your token.
+  </Step>
+  <Step title="Upload to IPFS">
+    eStories automatically uploads your book metadata to IPFS via Pinata. This step happens in the background — you'll see a progress indicator while the upload completes. Once uploaded, your content is pinned on the decentralized IPFS network and assigned a permanent content hash (CID).
+  </Step>
+  <Step title="Mint the NFT">
+    Click **Mint Book**. Your wallet will prompt you to confirm a transaction to the `StoryNFT` contract at `0x6D37ebc5eAEF37ecC888689f295D114187933342`. The transaction includes:
+
+    - **Mint fee:** `0.001 ETH`
+    - **Gas:** a small additional amount for the Base Sepolia network fee
+
+    Approve the transaction in your wallet. eStories will display a "Minting your book..." status while the transaction is being confirmed.
+  </Step>
+  <Step title="NFT confirmed">
+    Once the transaction is confirmed on-chain, you'll see a success notification. Your NFT is now:
+
+    - Owned by your wallet address on Base Sepolia
+    - Visible in your eStories profile under your minted books
+    - Viewable on the Base Sepolia block explorer at `https://sepolia.basescan.org` by searching your wallet address or the transaction hash
+  </Step>
+</Steps>
+
+## Viewing and sharing your NFT
+
+After minting, you can find your NFT in your eStories profile. Each minted book includes a link to the Base Sepolia block explorer where anyone can verify:
+
+- The token ID and owner address
+- The IPFS URI stored in the token
+- The full transaction history
+
+You can also share the block explorer link directly — it's a permanent, on-chain record of your book.
+
+## $STORY token minting
+
+A future feature will allow minting directly with $STORY tokens instead of ETH. This is visible in the UI as **"Coming soon"** and will be enabled when the $STORY token moves to mainnet (planned at 100+ users).
+
+## Royalties
+
+The `StoryNFT` contract implements the ERC2981 royalty standard with a default of 5% (500 basis points). Any NFT marketplace that reads ERC2981 royalty data will automatically route 5% of secondary sales to the configured royalty receiver. This is set at deployment and can only be updated by an account with the `DEFAULT_ADMIN_ROLE`.

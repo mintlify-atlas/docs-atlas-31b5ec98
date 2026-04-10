@@ -1,0 +1,80 @@
+---
+title: "AI story analysis: themes, emotions, and craft feedback"
+description: "Every story you save is automatically analyzed by Gemini for themes, emotional tone, entities, a significance score, and actionable writing advice."
+keywords: ["AI analysis", "story insights", "themes", "emotional tone", "significance score", "craft feedback", "weekly reflection", "pattern discovery"]
+---
+
+Every story you save in eStories is analyzed automatically. There's nothing to trigger — as soon as a story is saved, Gemini 2.5 Flash extracts structured insights from it and makes them available on the story detail page. Over time, these per-story insights feed into weekly reflections and pattern views that show you how your writing evolves.
+
+## What AI analysis produces
+
+Analysis runs via `POST /api/ai/analyze` immediately after every story save. It produces:
+
+- **Themes** — recurring subjects and ideas in the story (e.g., "resilience", "family", "identity")
+- **Emotional tone** — the dominant feeling of the piece, such as hopeful, reflective, joyful, melancholic, or contemplative
+- **Entities** — people, places, and time references mentioned in the story
+- **Significance score** — a numeric rating of the story's emotional intensity and importance
+- **Craft feedback** — specific, actionable advice on how to improve the story
+
+These insights are visible on the story detail page under the **Insights** section.
+
+## Understanding each insight
+
+<AccordionGroup>
+  <Accordion title="Themes">
+    Themes are abstract concepts or subjects the AI identifies as central to your story. A single story can have multiple themes. Over time, your theme history shows which subjects you return to most often — useful for discovering what matters to you as a writer.
+  </Accordion>
+  <Accordion title="Emotional tone">
+    Emotional tone is the dominant feeling the AI detects in the writing. It goes beyond sentiment (positive/negative) to more nuanced states: hopeful, reflective, joyful, melancholic, curious, determined, and others. The tone is based on language, imagery, and narrative arc — not just individual word choices.
+  </Accordion>
+  <Accordion title="Entities">
+    Entities are proper nouns and time references extracted from your story: people mentioned by name, places visited or described, and specific dates or periods ("the 1990s", "last winter"). These are surfaced for pattern tracking — you can see, for instance, which people or places appear across your archive.
+  </Accordion>
+  <Accordion title="Significance score">
+    The significance score is a numeric rating (higher means more intense) that reflects how emotionally weighty and narratively important the story appears to be. Stories with high significance scores are good candidates for marking as canonical — see [Canonical stories](#canonical-stories) below.
+  </Accordion>
+  <Accordion title="Craft feedback">
+    Craft feedback is specific, actionable advice targeting three dimensions:
+    - **Narrative coherence** — does the story hold together from beginning to end?
+    - **Emotional depth** — does the writing convey feeling authentically?
+    - **Thematic quality** — are the central ideas developed clearly?
+
+    The feedback is designed to help you improve with each story, not just evaluate the current one.
+  </Accordion>
+</AccordionGroup>
+
+## Weekly reflections
+
+Once a week, eStories can generate a **Weekly Reflection** — an AI-written summary of your writing patterns, recurring themes, and growth over the past seven days.
+
+- Available via **GET** or **POST** to `/api/ai/reflection`
+- Limited to one reflection per week per account
+- Reflections are visible from your profile or library
+
+A reflection might note that you wrote frequently about a particular theme, that your emotional tone shifted during the week, or that your craft improved in a specific area.
+
+## Pattern discovery
+
+The **Patterns** section of your library groups your stories by theme, life domain, and time period. Three views are available:
+
+- **Themes view** — stories grouped by the themes the AI identified
+- **Domains view** — stories grouped by life domain (work, relationships, health, creativity, etc.)
+- **Monthly summary** — a calendar-style breakdown of your writing activity and themes by month
+
+These views are powered by the `usePatterns` hook and the AI metadata accumulated across all your stories.
+
+## Canonical stories
+
+You can mark any story as a **Key Moment** (internally: `is_canonical`). Canonical stories are curated as the most significant entries in your archive — the ones worth returning to.
+
+To mark a story as canonical, open it and select **Mark as Important** or **Key Moment** from the story options. The significance score is a useful guide: high-significance stories are good candidates.
+
+## Contribution heatmap and writing streaks
+
+Your profile displays a GitHub-style contribution heatmap showing your writing activity over the past 365 days. Writing streaks — consecutive days with at least one story — are tracked and shown alongside the heatmap.
+
+## Chainlink CRE verified metrics
+
+For stories where you want independent, on-chain verification of quality metrics, you can trigger Chainlink CRE (Compute Runtime Environment) verification. This runs your story through AI analysis inside a Chainlink DON enclave and writes a tamper-proof proof to the Base blockchain — without exposing your story content on-chain.
+
+See [Chainlink CRE verified metrics](/web3/chainlink-cre) for a full explanation of how verification works, what gets stored on-chain, and how to interpret the quality tier and threshold badge.

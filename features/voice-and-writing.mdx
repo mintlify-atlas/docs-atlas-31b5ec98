@@ -1,0 +1,106 @@
+---
+title: "Voice recording and writing stories in eStories"
+description: "Capture stories by voice with AI transcription or type directly. Learn how recording, enhancement, and saving work across both creation modes."
+keywords: ["voice recording", "story writing", "AI transcription", "ElevenLabs", "text editor", "story creation"]
+---
+
+eStories gives you two ways to capture a story: record your voice and let AI transcribe it, or type directly into the editor. Both modes feed into the same AI enhancement and save flow — so no matter how you start, your story goes through the same polishing and storage pipeline.
+
+## Supported story types
+
+You can write about anything: personal journals, historical analysis, geopolitical commentary, cultural storytelling, creative non-fiction, and memoirs. eStories is built to handle long-form, thoughtful writing — not short posts.
+
+## Input modes
+
+<Tabs>
+  <Tab title="Voice recording">
+    The Record page uses your browser's built-in audio capture. No app or plugin needed — just a microphone and a modern browser.
+
+    <Steps>
+      <Step title="Open the Record page">
+        Navigate to **Record** in the top navigation. Your browser will request microphone permission the first time.
+      </Step>
+      <Step title="Start recording">
+        Click **Start Recording**. Speak naturally — you can pause and resume your train of thought.
+      </Step>
+      <Step title="Stop and transcribe">
+        Click **Stop Recording** when you're done. The audio is submitted to ElevenLabs Scribe for transcription. The loading indicator shows **Transcribing…** while this runs. Audio files up to 25 MB are supported.
+      </Step>
+      <Step title="Review and enhance">
+        Once transcription finishes, the text appears in the editor. The indicator shifts to **Enhancing…** as Gemini 2.5 Flash polishes grammar, punctuation, and style automatically.
+      </Step>
+      <Step title="Add title, mood, and date">
+        Give your story a title and select a mood (optional). You can also adjust the story date if you're writing about a past event.
+      </Step>
+      <Step title="Save your story">
+        Click **Save**. The indicator shows **Saving…** while your story is written to the cloud and, if your vault is set up, to your local encrypted vault as well.
+      </Step>
+    </Steps>
+
+    <Tip>
+      Record in a quiet room with your device about 30 cm away from your mouth. Avoid covering the microphone or recording near fans and air conditioning — Scribe transcribes background noise too.
+    </Tip>
+
+    Your audio file is stored in Supabase Storage (the `story-audio` bucket) linked to your account. It is not publicly accessible.
+  </Tab>
+  <Tab title="Direct typing">
+    Prefer to type? The same Record page lets you skip audio entirely.
+
+    <Steps>
+      <Step title="Open the Record page">
+        Navigate to **Record** in the top navigation.
+      </Step>
+      <Step title="Type in the editor">
+        Click into the text editor and start writing. No need to interact with the recording controls.
+      </Step>
+      <Step title="Trigger AI enhancement">
+        When you're ready, click **Enhance** (or save — enhancement runs automatically before saving). Gemini 2.5 Flash refines your grammar and style.
+      </Step>
+      <Step title="Add title, mood, and date">
+        Fill in the story title and select a mood if relevant.
+      </Step>
+      <Step title="Save">
+        Click **Save** to write your story to the cloud and your local vault.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## The three loading states
+
+The Record page uses three distinct states — not a single spinner. Each one represents a different operation:
+
+| State | What's happening |
+|---|---|
+| **Transcribing…** | ElevenLabs Scribe is converting your audio to text |
+| **Enhancing…** | Gemini 2.5 Flash is improving grammar and style |
+| **Saving…** | Your story is being written to the cloud (and vault, if set up) |
+
+All inputs are disabled while any of these are active. You can watch the indicator to know exactly where you are in the process.
+
+## AI enhancement
+
+Enhancement runs automatically when you save. It uses Gemini 2.5 Flash to:
+
+- Correct grammar and punctuation
+- Improve sentence flow and clarity
+- Preserve your voice and meaning — it polishes, it doesn't rewrite
+
+You can review and edit the enhanced text before saving. Enhancement does not change the story's structure or remove content.
+
+## Story title and mood
+
+Every story requires a title. The mood field is optional and helps the AI analysis surface emotional patterns in your writing over time. Moods include options like hopeful, reflective, joyful, melancholic, and others.
+
+## Save flow
+
+When you save, two things happen in sequence:
+
+1. **Cloud save** — your story is written to Supabase and becomes the authoritative record. AI analysis starts automatically in the background.
+2. **Vault save** — if you have the Local Vault set up and unlocked, an encrypted copy is also written to IndexedDB on your device.
+
+The vault save is additive and non-blocking. If it fails, your cloud story is unaffected.
+
+<Note>
+  Cloud save must succeed for AI analysis to run. If you're offline when you try to save, the save will fail — save when you have a connection.
+</Note>

@@ -1,0 +1,82 @@
+---
+title: "eStories smart contracts on Base Sepolia"
+description: "Reference for all deployed eStories smart contracts on Base L2 — ERC20 token, ERC721 NFTs, tipping, paywall payments, and privacy-preserving verified metrics."
+keywords: ["smart contracts", "Base Sepolia", "ERC20", "ERC721", "StoryNFT", "PrivateVerifiedMetrics", "AccessControl", "deployed contracts"]
+---
+
+Every on-chain feature in eStories is backed by a set of smart contracts deployed on Base Sepolia (chain ID `84532`), an Ethereum L2 network built by Coinbase. All contracts are secured with OpenZeppelin's `AccessControl` pattern, meaning each privileged action requires an explicit role — no single owner can unilaterally change critical behavior. You interact with these contracts through the eStories UI whenever you mint an NFT, send a tip, or view a Chainlink CRE verification badge.
+
+<Note>
+  All contracts are currently deployed on **Base Sepolia testnet**. Mainnet deployment is planned once the platform reaches 100+ active users.
+</Note>
+
+## Deployed contracts
+
+| Contract | Address | Purpose |
+|---|---|---|
+| eStoryToken (ERC20) | `0xf9eDD76B55F58Bf4E8Ae2A90a1D6d8d44dfA74BC` | $STORY token — tips and paywall payments |
+| StoryProtocol | `0xA51a4cA00cC4C81A5F7cB916D0BFa1a4aD6f4a71` | Routes tip and paywall transactions |
+| StoryNFT (ERC721) | `0x6D37ebc5eAEF37ecC888689f295D114187933342` | Mints story books as NFTs |
+| PrivateVerifiedMetrics | `0x158e08BCD918070C1703E8b84a6E2524D2AE5e4c` | Stores Chainlink CRE attestation proofs |
+| VerifiedMetrics (legacy) | `0x052B52A4841080a98876275d5f8E6d094c9E086C` | Backward-compatible old CRE contract |
+
+## Contract details
+
+### eStoryToken — $STORY (ERC20)
+
+The $STORY token is an ERC20 token with a hard cap of 100 million tokens (`MAX_SUPPLY 100,000,000`). It is Pausable, meaning all transfers can be halted by an authorized account in an emergency. Token creation requires the `MINTER_ROLE`, and pausing requires the `PAUSER_ROLE`, so no single account can both mint tokens and halt transfers without holding both roles.
+
+$STORY is used to tip creators and pay for paywalled stories via the StoryProtocol contract. The token is currently on testnet only — the "Coming soon" label in the UI reflects this.
+
+### StoryProtocol — tips and paywall
+
+StoryProtocol handles the financial flow between readers and creators. When you tip a creator, you approve StoryProtocol to spend your $STORY tokens, and the contract transfers them directly to the creator in a single atomic transaction. Paywall unlocks work the same way: the contract transfers $STORY from the reader to the author and emits a `ContentUnlocked` event that the eStories backend listens to in order to grant access.
+
+The contract uses OpenZeppelin's `ReentrancyGuard` to prevent double-spend attacks and is `Pausable` with `AccessControl` so it can be safely paused if an issue is detected.
+
+### StoryNFT — ERC721 story books
+
+StoryNFT mints your compiled story collections as ERC721 tokens under the `EStory Collections` (`ESTORY`) symbol. Each NFT stores a metadata URI pointing to a JSON file uploaded to IPFS via Pinata. The URI contains your book's title, description, and a link to the story content.
+
+Key details:
+- **Mint fee:** `0.001 ETH` per book (paid in Base Sepolia ETH, not $STORY)
+- **Royalties:** ERC2981 royalty standard — 5% default royalty configured at deployment
+- **Access control:** Only the `MINTER_ROLE` can mint weekly winner NFTs; anyone can call `mintBook` by paying the fee
+
+### PrivateVerifiedMetrics — CRE attestation
+
+This contract receives cryptographic proofs from the Chainlink CRE pipeline and stores them on-chain. It is the most privacy-conscious contract in the system: it deliberately stores the minimum necessary data so that story analysis can be verified without exposing private content.
+
+What is stored on-chain for each verified story:
+
+| Field | Type | Description |
+|---|---|---|
+| `qualityTier` | `uint8` (1–5) | Broad quality band — not the raw score |
+| `meetsQualityThreshold` | `bool` | Whether the story scored ≥ 70 quality points |
+| `metricsHash` | `bytes32` | `keccak256` of all scores + themes + salt — provable but not reversible |
+| `authorCommitment` | `bytes32` | `keccak256(walletAddress, storyId)` — proves ownership without exposing the address |
+| `attestationId` | `bytes32` | Unique identifier for this CRE attestation |
+| `verifiedAt` | `uint256` | Block timestamp of verification |
+
+Only the Chainlink **KeystoneForwarder** (`0x82300bd7c3958625581cc2f77bc6464dcecdf3e5`) can write to this contract. No other address — including the eStories team — can submit or modify on-chain proofs.
+
+Full metrics (raw scores, themes, word count) are stored in Supabase and are visible only to the story author. See [Chainlink CRE](/web3/chainlink-cre) for the full pipeline.
+
+### VerifiedMetrics (legacy)
+
+An older version of the metrics contract that stored full scores on-chain. It is kept deployed for backward compatibility with stories verified before the privacy-preserving rewrite. New verifications use `PrivateVerifiedMetrics` only.
+
+## How you interact with contracts
+
+You don't need to call contracts directly. Every on-chain action in eStories is triggered through the UI:
+
+- **Tipping** — click the tip button on a story with your wallet connected
+- **Paywall** — click "Unlock" on a paywalled story
+- **NFT minting** — compile a book and click "Mint" on the books page
+- **CRE verification** — happens automatically when you save a story
+
+Your wallet will prompt you to approve and sign each transaction. eStories never initiates transactions without your explicit approval.
+
+## Verifying contracts on-chain
+
+All contracts are deployed on Base Sepolia and can be inspected on the Base Sepolia block explorer at `https://sepolia.basescan.org`. Search for any address in the table above to view the contract source code, ABI, and transaction history.

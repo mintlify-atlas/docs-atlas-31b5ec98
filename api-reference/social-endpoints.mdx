@@ -1,0 +1,205 @@
+---
+title: "Social, tipping, and paywall API endpoints"
+description: "API reference for liking stories, following users, sending tips, unlocking paywalled content, and managing notifications in eStories."
+---
+
+eStories social endpoints cover engagement features: atomic like toggles, follow/unfollow status checks, on-chain tip and paywall calls, and notification CRUD. All routes require a Bearer token unless otherwise noted.
+
+## POST /api/social/like
+
+Toggle a like on a story. If the authenticated user has not liked the story, this adds a like. If they already liked it, this removes it (atomic toggle).
+
+**Auth:** Required
+
+**Request body:**
+
+<ParamField body="storyId" type="string" required>
+  UUID of the story to like or unlike
+</ParamField>
+
+**Response:**
+
+<ResponseField name="success" type="boolean">
+  `true` on success
+</ResponseField>
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="storyId" type="string">UUID of the story</ResponseField>
+    <ResponseField name="isLiked" type="boolean">`true` if the story is now liked, `false` if unliked</ResponseField>
+    <ResponseField name="totalLikes" type="number">Updated total like count for the story</ResponseField>
+    <ResponseField name="timestamp" type="string">ISO 8601 timestamp of the action</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="message" type="string">
+  Human-readable confirmation: `"Story liked!"` or `"Story unliked."`
+</ResponseField>
+
+```bash
+curl -X POST https://estories.app/api/social/like \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"storyId": "uuid-here"}'
+```
+
+---
+
+## GET /api/social/follow
+
+Check follow status for one or more users.
+
+**Auth:** Required
+
+**Query parameters:**
+
+<ParamField query="followed_ids" type="string" required>
+  Comma-separated list of user IDs to check follow status for
+</ParamField>
+
+**Response:**
+
+<ResponseField name="following" type="object">
+  Map of `userId → boolean` indicating whether the authenticated user follows each queried user
+</ResponseField>
+
+```bash
+curl "https://estories.app/api/social/follow?followed_ids=uuid1,uuid2" \
+  -H "Authorization: Bearer <token>"
+```
+
+## POST /api/social/follow
+
+Follow or unfollow a user. Toggles the follow state.
+
+**Auth:** Required
+
+**Request body:**
+
+<ParamField body="followingId" type="string" required>
+  UUID of the user to follow or unfollow
+</ParamField>
+
+**Response:**
+
+<ResponseField name="following" type="boolean">
+  `true` if now following, `false` if unfollowed
+</ResponseField>
+
+```bash
+curl -X POST https://estories.app/api/social/follow \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"followingId": "uuid-here"}'
+```
+
+---
+
+## POST /api/tip
+
+Calls `tipCreator` on the eStoryToken contract to transfer $STORY tokens from the caller to a creator's wallet address.
+
+**Auth:** Required (wallet must be connected)
+
+**Request body:**
+
+<ParamField body="to" type="string" required>
+  Wallet address of the creator receiving the tip (0x...)
+</ParamField>
+<ParamField body="amount" type="number" required>
+  Tip amount in $STORY tokens (converted to wei internally)
+</ParamField>
+<ParamField body="storyId" type="string" required>
+  UUID of the story being tipped on (passed to the contract for attribution)
+</ParamField>
+
+**Response:**
+
+<ResponseField name="success" type="boolean">
+  `true` when the tip transaction was submitted
+</ResponseField>
+<ResponseField name="hash" type="string">
+  On-chain transaction hash
+</ResponseField>
+
+<Note>
+  The $STORY token tip system is currently on Base Sepolia testnet. The UI shows "Coming soon" for mainnet tipping until the platform reaches 100+ users.
+</Note>
+
+---
+
+## POST /api/paywall
+
+Calls `payPaywall` on the eStoryToken contract to unlock a paywalled story by transferring $STORY tokens to the story author.
+
+**Auth:** Required (wallet must be connected)
+
+**Request body:**
+
+<ParamField body="to" type="string" required>
+  Wallet address of the story author (paywall recipient)
+</ParamField>
+<ParamField body="amount" type="number" required>
+  Paywall price in $STORY tokens (converted to wei internally)
+</ParamField>
+<ParamField body="storyId" type="string" required>
+  UUID of the paywalled story to unlock
+</ParamField>
+
+**Response:**
+
+<ResponseField name="success" type="boolean">
+  `true` when the paywall transaction was submitted
+</ResponseField>
+<ResponseField name="hash" type="string">
+  On-chain transaction hash from the payPaywall call
+</ResponseField>
+
+<Note>
+  Paywall payments use $STORY tokens on Base Sepolia testnet. This feature is marked "Coming soon" in the UI until mainnet deployment.
+</Note>
+
+---
+
+## GET/POST/PUT/DELETE /api/notifications
+
+Full CRUD for in-app notifications. Notifications are created automatically by the platform when your stories receive likes, comments, or when someone follows you.
+
+**Auth:** Required
+
+### GET — list notifications
+
+**Response:**
+
+<ResponseField name="notifications" type="array">
+  Array of notification objects
+  <Expandable title="notification fields">
+    <ResponseField name="id" type="string">UUID</ResponseField>
+    <ResponseField name="type" type="string">Notification type: `like`, `follow`, `comment`</ResponseField>
+    <ResponseField name="message" type="string">Human-readable notification message</ResponseField>
+    <ResponseField name="read" type="boolean">Whether the notification has been read</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="unread" type="number">
+  Count of unread notifications
+</ResponseField>
+
+```bash
+curl https://estories.app/api/notifications \
+  -H "Authorization: Bearer <token>"
+```
+
+### PUT — mark as read
+
+**Request body:**
+
+<ParamField body="id" type="string" required>
+  Notification UUID to mark as read
+</ParamField>
+
+### DELETE — delete a notification
+
+**Request body:**
+
+<ParamField body="id" type="string" required>
+  Notification UUID to delete
+</ParamField>

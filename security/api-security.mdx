@@ -1,0 +1,109 @@
+---
+title: "eStories API security: auth, rate limits, and errors"
+description: "How to authenticate API requests with Bearer tokens, understand rate limits per route type, and handle common API error responses."
+keywords: ["API", "authentication", "Bearer token", "rate limiting", "error handling", "JWT", "authorization"]
+---
+
+All eStories API routes require authentication via a Bearer token. This page covers how to obtain and use that token, what rate limits apply per route type, and how to interpret error responses.
+
+## Authenticating API requests
+
+Every request to a protected API route must include an `Authorization` header with a Bearer token:
+
+```http
+Authorization: Bearer <your-token>
+```
+
+Replace `<your-token>` with the token for your sign-in method (see below).
+
+### Getting your token
+
+<Tabs>
+  <Tab title="Google OAuth users">
+    Your token is the Supabase session JWT, available via the Supabase client after sign-in. If you're building an integration, retrieve it from the active Supabase session:
+
+    ```typescript
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    ```
+
+    The token lifespan follows Supabase's session defaults. The client refreshes it automatically during an active session.
+  </Tab>
+  <Tab title="Wallet users">
+    Wallet users receive a custom JWT after completing the wallet sign-in flow. To obtain it programmatically:
+
+    <Steps>
+      <Step title="Fetch a nonce">
+        ```http
+        GET /api/auth/nonce?address=<your-wallet-address>
+        ```
+        Returns a one-time nonce. It expires after 5 minutes.
+      </Step>
+      <Step title="Sign the nonce in your wallet">
+        Sign the nonce message with your wallet's private key (no ETH spent).
+      </Step>
+      <Step title="Exchange the signature for a token">
+        ```http
+        POST /api/auth/login
+        Content-Type: application/json
+
+        {
+          "address": "<your-wallet-address>",
+          "signature": "<signature>",
+          "nonce": "<nonce>"
+        }
+        ```
+        The response includes your JWT. Store it securely.
+      </Step>
+    </Steps>
+
+    Wallet JWTs are valid for **7 days**. After expiry, repeat the sign-in flow to get a new token.
+  </Tab>
+</Tabs>
+
+## Rate limits
+
+Rate limits are applied per IP address and are reset every 60 seconds. The limits vary by endpoint type to balance availability with cost and abuse prevention.
+
+| Endpoint type | Routes | Limit |
+|---|---|---|
+| AI endpoints | `/api/ai/*` (transcribe, enhance, analyze, reflection) | 10 requests / minute |
+| Auth endpoints | `/api/auth/*` (login, nonce, linking) | 20 requests / minute |
+| CRE callback | `/api/cre/callback` | 30 requests / minute |
+| Default | All other `/api/*` routes | 60 requests / minute |
+
+When you exceed a rate limit, the API returns a `429 Too Many Requests` response. The response includes a `Retry-After: 60` header — wait at least 60 seconds before retrying.
+
+## Ownership verification
+
+eStories verifies that you can only read or modify your own resources. For example:
+
+- Story analysis (`/api/ai/analyze`) checks that the story belongs to your account before processing it.
+- Attempting to edit or analyze another user's story returns a `403 Forbidden` response.
+
+You do not need to do anything special to trigger this — it is enforced automatically on every relevant route.
+
+## Error response format
+
+All API errors return a JSON body with a single `error` field containing a human-readable message:
+
+```json
+{ "error": "Human-readable error message" }
+```
+
+### HTTP status codes
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `401 Unauthorized` | Missing or invalid Bearer token | Check that your token is present and not expired |
+| `403 Forbidden` | Valid token, but you don't have permission | You may be trying to access another user's resource |
+| `429 Too Many Requests` | Rate limit exceeded | Wait 60 seconds and retry |
+| `500 Internal Server Error` | Unexpected server error | Retry the request; if it persists, contact support |
+
+<Note>
+  eStories never includes internal implementation details or stack traces in error responses. The `error` field will always be a plain, human-readable message.
+</Note>
+
+## Support
+
+If you encounter persistent errors or need help with API access, contact the eStories team at [support@estories.app](mailto:support@estories.app).

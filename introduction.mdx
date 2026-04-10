@@ -1,0 +1,61 @@
+---
+title: "eStories: preserve your voice, verify your story"
+description: "eStories is a privacy-preserving, AI-powered Web3 storytelling platform that turns voice and text into encrypted, verifiable, permanent narratives on Base L2."
+keywords: ["eStories", "web3 storytelling", "AI journaling", "chainlink CRE", "voice to text", "NFT", "local vault", "privacy"]
+---
+
+eStories is a privacy-preserving, AI-powered Web3 storytelling platform that transforms your narratives into structured, permanent, and verifiable memory infrastructure. Whether you're writing personal journals, historical analysis, cultural stories, or creative non-fiction, eStories combines voice capture, AI transcription, client-side encryption, and blockchain permanence — so your stories are yours, provably and permanently.
+
+## Three crises, one platform
+
+eStories was built to address three converging problems that affect how human experience survives and meaning is made.
+
+**Memory extinction** — oral traditions die with their keepers; cultural knowledge vanishes with communities. eStories gives every person infrastructure to capture voice, transcribe it with AI, encrypt it locally, and optionally anchor it on-chain forever.
+
+**The unexamined life at scale** — we are living through a historic inflection point, yet most platforms that support reflection harvest the intimate data you share. eStories provides a sovereign space: client-side AES-256-GCM encryption means your raw stories never leave your device unencrypted, and Chainlink CRE verification means AI analysis is provable without trusting the platform.
+
+**The meaning void** — as automation transforms work, storytelling and creative self-expression become more important, not less. eStories's AI craft feedback helps you improve as a writer over time. And in a world flooded with AI-generated content, on-chain cryptographic proofs create tamper-proof provenance for genuine human narratives.
+
+## What you can do with eStories
+
+<CardGroup cols={2}>
+  <Card title="Voice and writing" icon="microphone" href="/features/voice-and-writing">
+    Record by voice with AI transcription via ElevenLabs Scribe, or type directly. AI polishes grammar and suggests creative improvements using Google Gemini 2.5 Flash.
+  </Card>
+  <Card title="Local Vault" icon="lock" href="/features/local-vault">
+    PIN-protected AES-256-GCM encryption stores your stories in IndexedDB on your device. Your PIN never leaves your browser. Stories remain accessible offline.
+  </Card>
+  <Card title="Web3 and blockchain" icon="link" href="/web3/wallet-setup">
+    Connect a wallet via RainbowKit, mint stories as NFTs on Base L2, trigger Chainlink CRE verification for on-chain provenance proofs, and subscribe with USDC.
+  </Card>
+  <Card title="AI insights" icon="brain" href="/features/ai-analysis">
+    Every story is automatically analyzed for themes, emotions, life domains, and significance. Weekly AI reflections surface patterns across your archive.
+  </Card>
+</CardGroup>
+
+## How a story flows through eStories
+
+eStories is designed so that privacy is built-in, not bolted on. Here is what happens when you write and publish a story:
+
+1. **Capture** — Record audio (transcribed by ElevenLabs Scribe) or type directly in the editor.
+2. **Enhance** — Google Gemini 2.5 Flash polishes grammar, surfaces craft suggestions, and extracts themes, emotions, and entities automatically.
+3. **Encrypt** — If Local Vault is enabled, your story is encrypted on-device with AES-256-GCM before being written to IndexedDB. Your PIN-derived key never leaves the browser.
+4. **Prove** — Optionally trigger Chainlink CRE verification. The analysis runs inside a Chainlink DON enclave; only a quality tier, threshold boolean, and keccak256 hashes are written on-chain. Full metrics are visible only to you.
+5. **Share or mint** — Publish to the community feed, set a paywall, collect tips from readers, or mint your story as an NFT on Base L2 (0.001 ETH mint fee).
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Create an account, write your first story, and optionally set up Local Vault and a Web3 wallet — in under five minutes.
+  </Card>
+  <Card title="Self-hosting" icon="server" href="/self-hosting">
+    Run eStories on your own infrastructure. Clone the repo, configure environment variables, and deploy to Vercel or any Node.js host.
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference">
+    All API routes, authentication requirements, rate limits, and request/response shapes.
+  </Card>
+  <Card title="Web3 setup" icon="ethereum" href="/web3/wallet-setup">
+    Connect a wallet, bridge ETH to Base, and explore NFT minting, tips, and Chainlink CRE verification.
+  </Card>
+</CardGroup>

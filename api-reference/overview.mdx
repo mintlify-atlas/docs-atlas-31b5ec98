@@ -1,0 +1,93 @@
+---
+title: "eStories REST API reference overview"
+description: "The eStories API provides programmatic access to stories, AI analysis, CRE verification, social features, and user management via authenticated REST endpoints."
+---
+
+The eStories REST API is a collection of Next.js serverless routes that power the eStories platform. Every endpoint lives under the `/api/` path prefix, accepts and returns JSON (except file uploads), and requires a Bearer token on the `Authorization` header unless otherwise noted. The API is served from the production domain and uses standard HTTP status codes alongside a consistent error envelope.
+
+## Base URL
+
+```
+https://estories.app
+```
+
+All endpoints are relative to this base. For example, the nonce endpoint is reachable at `https://estories.app/api/auth/nonce`.
+
+## Authentication
+
+Every route is protected by `lib/auth.ts` (`validateAuthOrReject`), which accepts either a Supabase session token (Google OAuth) or a custom wallet JWT. Pass the token as a Bearer token on every request:
+
+```http
+Authorization: Bearer <your-token>
+```
+
+Two routes do **not** require authentication:
+
+- `GET /api/auth/nonce` — generates a nonce for wallet signing
+- `GET /api/auth/callback` — OAuth redirect handler
+
+See [authentication](/api-reference/authentication) for the full token-acquisition flow.
+
+## Request and response format
+
+Use `Content-Type: application/json` for all JSON request bodies. File upload endpoints (`/api/ai/transcribe`, `/api/ipfs/upload`) use `multipart/form-data`.
+
+**Success envelope**
+
+```json
+{ "success": true, "data": { ... } }
+```
+
+Analysis responses use an extended envelope:
+
+```json
+{ "success": true, "metadata": { ... }, "insight": "..." }
+```
+
+**Error envelope**
+
+```json
+{ "error": "Human-readable error message" }
+```
+
+Errors never expose internal stack traces or database details.
+
+## Rate limits
+
+Rate limiting is enforced globally by `middleware.ts`. Limits are per IP per minute.
+
+| Endpoint group | Limit |
+|---|---|
+| AI endpoints (`/api/ai/*`) | 10 req/min |
+| Auth endpoints (`/api/auth/*`) | 20 req/min |
+| CRE callback (`/api/cre/callback`) | 5 req/min |
+| All other endpoints | 60 req/min |
+
+When a limit is exceeded the API returns `429 Too Many Requests` with a `Retry-After` header.
+
+## HTTP status codes
+
+| Code | Meaning |
+|---|---|
+| 200 | Success |
+| 201 | Resource created |
+| 400 | Bad request — missing or invalid input |
+| 401 | Unauthorized — missing, expired, or invalid token |
+| 403 | Forbidden — authenticated but not permitted |
+| 404 | Resource not found |
+| 409 | Conflict — resource already exists or operation in progress |
+| 422 | Unprocessable entity — request was valid but could not be processed |
+| 429 | Rate limit exceeded |
+| 500 | Internal server error |
+| 502 | Upstream service error (e.g., AI provider) |
+
+## Endpoint categories
+
+| Category | Description | Reference |
+|---|---|---|
+| AI | Transcription, text enhancement, cognitive analysis, weekly reflections | [AI endpoints](/api-reference/ai-endpoints) |
+| Stories | Save stories, manage collections, upload to IPFS | [Story endpoints](/api-reference/story-endpoints) |
+| CRE | Chainlink CRE verification trigger, DON callback, metrics check | [CRE endpoints](/api-reference/cre-endpoints) |
+| Auth | Wallet login, OAuth callback, onboarding, account linking | [Auth endpoints](/api-reference/auth-endpoints) |
+| Social | Likes, follows, tips, paywall, notifications | [Social endpoints](/api-reference/social-endpoints) |
+| User | Fetch and update user profiles | [User endpoints](/api-reference/user-endpoints) |

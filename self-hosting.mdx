@@ -1,0 +1,295 @@
+---
+title: "Self-host eStories on your own infrastructure"
+description: "Run the full eStories stack locally or on your own server: Next.js 15, Supabase, AI services, smart contracts, and Chainlink CRE in one unified setup."
+keywords: ["eStories self-hosting", "local development", "deploy eStories", "Next.js", "Supabase", "Hardhat", "Vercel", "environment variables"]
+---
+
+This guide covers everything you need to run eStories on your own infrastructure — from cloning the repository and configuring environment variables through deploying smart contracts, running the Chainlink CRE workflow, and shipping to production on Vercel.
+
+## Prerequisites
+
+Before you begin, make sure you have the following:
+
+- **Node.js 18 or later** with npm
+- A **Supabase** project (free tier is sufficient for development) — [supabase.com](https://supabase.com)
+- A **Google Gemini** API key — [makersuite.google.com/app/apikey](https://makersuite.google.com/app/apikey)
+- An **ElevenLabs** API key — [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys)
+- A **WalletConnect Cloud** project ID (for wallet connection) — [cloud.walletconnect.com](https://cloud.walletconnect.com)
+
+The following are required only for specific optional features:
+
+| Feature | Additional requirement |
+|---|---|
+| NFT storage / IPFS | Pinata account and JWT — [app.pinata.cloud](https://app.pinata.cloud/developers/api-keys) |
+| Transactional email | Resend API key — [resend.com/api-keys](https://resend.com/api-keys) |
+| USDC subscriptions | Blockradar account and wallet ID — [blockradar.co](https://blockradar.co) |
+| Smart contract deployment | Funded wallet on Base Sepolia + Basescan API key |
+| Chainlink CRE | Chainlink CRE CLI and early-access approval |
+
+## Installation
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/Oreolion/e_story_dapp.git
+    cd e_story_dapp
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
+  </Step>
+  <Step title="Create your environment file">
+    Copy the example file and fill in your values:
+
+    ```bash
+    cp .env.example .env.local
+    ```
+
+    Open `.env.local` in your editor. The sections below describe each variable group. See [Environment variables](#environment-variables) for the full reference.
+  </Step>
+  <Step title="Run database migrations">
+    Apply all Supabase migrations from the `supabase/migrations/` directory through the Supabase dashboard SQL editor, or using the Supabase CLI:
+
+    ```bash
+    npx supabase db push
+    ```
+  </Step>
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
+
+    The app is now available at `http://localhost:3000`.
+  </Step>
+</Steps>
+
+## Environment variables
+
+Below is the complete `.env.local` reference, grouped by service. Required variables must be set before the app will start. Optional variables unlock specific features.
+
+### Supabase
+
+Supabase provides the PostgreSQL database, authentication session management, and file storage. Find these values in your Supabase project dashboard under **Settings → API**.
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+```
+
+<Warning>
+  `SUPABASE_SERVICE_ROLE_KEY` bypasses Row Level Security. Never expose it in client-side code or commit it to version control.
+</Warning>
+
+### AI services
+
+Both services are required for the core story workflow.
+
+```bash
+# Google Gemini 2.5 Flash — text enhancement, AI analysis, weekly reflections
+GOOGLE_GENERATIVE_AI_API_KEY=your-google-ai-api-key
+
+# ElevenLabs Scribe — voice-to-text transcription (audio up to 25 MB)
+ELEVENLABS_API_KEY=your-elevenlabs-api-key
+```
+
+### Web3 / WalletConnect
+
+Required for the RainbowKit wallet connection modal.
+
+```bash
+NEXT_PUBLIC_PROJECT_ID=your-walletconnect-project-id
+```
+
+### Smart contract addresses (Base Sepolia)
+
+These are populated after you deploy the contracts. See [Smart contract deployment](#smart-contract-deployment) below. The legacy verified metrics address is the original CRE contract kept for backward compatibility.
+
+```bash
+NEXT_PUBLIC_ESTORY_TOKEN_ADDRESS=0x...
+NEXT_PUBLIC_STORY_PROTOCOL_ADDRESS=0x...
+NEXT_PUBLIC_STORY_NFT_ADDRESS=0x...
+NEXT_PUBLIC_INITIAL_ADMIN_ADDRESS=0x...
+NEXT_PUBLIC_VERIFIED_METRICS_ADDRESS=0x...
+NEXT_PUBLIC_LEGACY_VERIFIED_METRICS_ADDRESS=0x052B52A4841080a98876275d5f8E6d094c9E086C
+```
+
+### IPFS / Pinata
+
+Required for NFT metadata storage. Set `NEXT_PUBLIC_IPFS_GATEWAY` to your preferred IPFS gateway.
+
+```bash
+PINATA_JWT=your-pinata-jwt-token
+NEXT_PUBLIC_IPFS_GATEWAY=https://gateway.pinata.cloud/ipfs/
+```
+
+### Email (Resend)
+
+Required for transactional emails (welcome emails, waitlist confirmations).
+
+```bash
+RESEND_API_KEY=your-resend-api-key
+```
+
+### Payments (Blockradar)
+
+Required for USDC subscription processing on Base mainnet. The API key is also used to verify incoming webhook signatures (HMAC-SHA512).
+
+```bash
+BLOCKRADAR_API_KEY=your-blockradar-api-key
+BLOCKRADAR_WALLET_ID=your-master-wallet-id
+```
+
+### Security
+
+<Warning>
+  Both secrets below must be set before deploying to production. Use cryptographically random values of at least 32 characters each.
+</Warning>
+
+```bash
+# Signs wallet-auth JWTs (HS256, 7-day expiry)
+# Generate: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+WALLET_JWT_SECRET=your-random-jwt-secret-at-least-32-chars
+
+# Authenticates scheduled cron job requests
+CRON_SECRET=your-random-secret-string
+```
+
+### Chainlink CRE
+
+Required only if you are running the CRE workflow. `CRE_CALLBACK_SECRET` authenticates callback requests from Chainlink DON nodes to your `/api/cre/callback` route.
+
+```bash
+CRE_CALLBACK_SECRET=your-cre-callback-secret
+CRE_WORKFLOW_URL=          # Set after CRE workflow deployment
+CRE_API_KEY=               # Set after CRE workflow deployment
+```
+
+### Blockchain / Hardhat deployment
+
+Required only for deploying or verifying smart contracts.
+
+```bash
+# Wallet private key for contract deployment (without 0x prefix)
+ADMIN_WALLET_PRIVATE_KEY=your-wallet-private-key
+
+# Basescan API key for contract source verification
+BASESCAN_API_KEY=your-basescan-api-key
+```
+
+<Warning>
+  Never commit `ADMIN_WALLET_PRIVATE_KEY` or `ADMIN_PRIVATE_KEY` to version control. These give full signing authority over deployed contracts and any funds held by them.
+</Warning>
+
+## Development commands
+
+Run all commands from the project root:
+
+```bash
+# Start the Next.js development server on localhost:3000
+npm run dev
+
+# Production build (runs next build — same as Vercel)
+npm run build
+
+# Run ESLint
+npm run lint
+
+# Run all unit tests once (Vitest, 96+ tests)
+npx vitest run
+
+# Run a single test file
+npx vitest run __tests__/vault/crypto.test.ts
+
+# Run E2E tests (Playwright — requires server on port 3001)
+npx playwright test
+
+# Interactive E2E test UI
+npx playwright test --ui
+```
+
+<Tip>
+  Run `npm run build` before pushing to catch TypeScript and build errors early. Vercel runs the same `next build` command on every deploy.
+</Tip>
+
+## Smart contract deployment
+
+The eStories smart contracts are written in Solidity and deploy to Base Sepolia (chain ID 84532). You need a funded wallet and a Basescan API key for source verification.
+
+<Steps>
+  <Step title="Compile contracts">
+    ```bash
+    npx hardhat compile
+    ```
+  </Step>
+  <Step title="Deploy to Base Sepolia">
+    ```bash
+    npx hardhat run scripts/deploy.ts --network baseSepolia
+    ```
+
+    The deploy script prints each contract address. Copy these into your `.env.local` under the `NEXT_PUBLIC_*_ADDRESS` variables.
+  </Step>
+  <Step title="Verify on Basescan">
+    ```bash
+    npx hardhat run scripts/verify-deployment.ts --network baseSepolia
+    ```
+
+    This verifies all deployed contracts on [basescan.org](https://basescan.org), making source code publicly readable.
+  </Step>
+  <Step title="Update contract addresses">
+    Update `lib/contracts.ts` with the new addresses and update your `.env.local` to match. Restart the dev server for the changes to take effect.
+  </Step>
+</Steps>
+
+The following contracts are deployed as part of a full setup:
+
+| Contract | Purpose |
+|---|---|
+| `eStoriesToken` | ERC20 $STORY token, MAX_SUPPLY 100M, Pausable |
+| `StoryProtocol` | Tips and paywall payments |
+| `StoryNFT` | ERC721 story books, 0.001 ETH mint fee |
+| `PrivateVerifiedMetrics` | Privacy-preserving CRE metrics receiver |
+
+## Chainlink CRE workflow
+
+The CRE (Compute Runtime Environment) workflow runs Gemini AI analysis inside Chainlink DON enclaves and writes cryptographic proofs on-chain. Run these commands from the `cre/` directory.
+
+```bash
+# Simulate the workflow locally (no on-chain writes)
+cre workflow simulate iStory_workflow
+
+# Simulate with on-chain write to Base Sepolia (--broadcast)
+cre workflow simulate iStory_workflow --broadcast
+
+# Deploy the workflow to the Chainlink DON (requires early-access approval)
+cre workflow deploy iStory_workflow
+```
+
+<Note>
+  CRE workflow deployment requires Chainlink CRE early-access approval. Local simulation with `--broadcast` is available without approval and writes real on-chain proofs to Base Sepolia.
+</Note>
+
+## Deploying to Vercel
+
+eStories is designed to deploy to Vercel with zero additional configuration beyond setting environment variables.
+
+<Steps>
+  <Step title="Push your repository to GitHub">
+    Create a GitHub repository and push the project. Vercel deploys from GitHub.
+  </Step>
+  <Step title="Import the project in Vercel">
+    Go to [vercel.com/new](https://vercel.com/new), import your repository, and select the root as the project directory. Vercel auto-detects Next.js.
+  </Step>
+  <Step title="Set environment variables">
+    In the Vercel dashboard under **Settings → Environment Variables**, add every variable from your `.env.local`. Make sure to set them for the **Production** environment.
+  </Step>
+  <Step title="Deploy">
+    Trigger a deployment. Vercel runs `npm run build` (`next build`) and publishes the result. Subsequent pushes to your main branch deploy automatically.
+  </Step>
+</Steps>
+
+<Info>
+  The production deployment at [estories.app](https://estories.app) uses Cloudflare for DNS with HSTS enabled. If you configure a custom domain, enable HTTPS and consider adding HSTS headers via your DNS provider or Vercel's domain settings.
+</Info>

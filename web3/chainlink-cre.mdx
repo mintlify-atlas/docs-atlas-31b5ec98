@@ -1,0 +1,137 @@
+---
+title: "Chainlink CRE: verifiable AI story analysis"
+description: "eStories uses Chainlink CRE to run AI story analysis in DON enclaves, writing only quality tier and hashes on-chain while keeping full metrics author-only."
+keywords: ["Chainlink CRE", "Compute Runtime Environment", "verified metrics", "DON", "AI attestation", "privacy-preserving", "PrivateVerifiedMetrics", "ConfidentialHTTPClient"]
+---
+
+When eStories analyzes your story with AI, you have no reason to trust the result — any platform could fabricate scores. Chainlink CRE (Compute Runtime Environment) changes that. Your story is analyzed inside encrypted Chainlink DON (Decentralized Oracle Network) enclaves, multiple independent nodes must reach consensus on the result, and a cryptographic proof is written to the Base L2 blockchain. The analysis is verifiable by anyone, and the intimate details remain visible only to you.
+
+## What Chainlink CRE is
+
+Chainlink CRE is a compute layer that runs code inside encrypted enclaves across Chainlink's decentralized node network. For eStories, this means:
+
+- The Gemini AI analysis of your story runs inside a `ConfidentialHTTPClient` enclave — not on eStories' own servers
+- Multiple independent Chainlink nodes each run the same analysis and must produce identical results (`consensusIdenticalAggregation`) before anything is written on-chain
+- The result is signed by the DON and delivered to the `PrivateVerifiedMetrics` contract via the KeystoneForwarder — only the KeystoneForwarder can write proofs, not the eStories team
+
+<Note>
+  Deploying a CRE workflow to the live Chainlink network requires Chainlink early access. eStories has a verified simulation environment and a testnet deployment for demonstration.
+</Note>
+
+## Why it matters
+
+| Without CRE | With Chainlink CRE |
+|---|---|
+| AI runs on eStories' server — results could be fabricated | AI runs inside encrypted DON enclaves with multi-node consensus |
+| Scores stored in a database — could be edited at any time | Cryptographic proofs stored on-chain — immutable and publicly auditable |
+| You must trust eStories | You can verify the attestation yourself on-chain |
+| Story content visible to server operators | Content encrypted inside the enclave via `ConfidentialHTTPClient` |
+
+## Privacy-preserving design
+
+eStories handles personal journals alongside public essays — the same CRE pipeline serves both. Broadcasting detailed scores and themes on a public blockchain would discourage honest writing. The system is designed so verification is public but the details are not.
+
+**What is stored on-chain (public):**
+- Quality tier (1–5): a broad band, not the raw score
+- Meets quality threshold: yes or no (score ≥ 70)
+- `metricsHash`: `keccak256` of all scores + themes + a salt — proves the data is intact without revealing it
+- `authorCommitment`: `keccak256(walletAddress, storyId)` — proves authorship without exposing the wallet address
+
+**What is stored in Supabase (author-only):**
+- Exact significance score (0–100)
+- Emotional depth (1–5)
+- Quality score (0–100)
+- Verified themes (e.g., "resilience", "growth")
+- Word count and full analysis details
+
+Anyone can check that a story has been CRE-attested and see its quality tier. Only you, as the author, can see what the analysis actually found.
+
+## How verification works
+
+Verification is triggered automatically every time you save a story. You don't need to click a "Verify" button.
+
+<Steps>
+  <Step title="Story is saved">
+    You write or record a story and hit save. eStories saves your story to the database, then immediately fires off a background request to the CRE pipeline. The save completes instantly — you don't wait for verification.
+  </Step>
+  <Step title="CRE workflow runs on Chainlink DON">
+    The story content is sent to the Chainlink CRE workflow (`iStory_workflow`). Inside the DON enclave, each node calls Google Gemini AI via `ConfidentialHTTPClient` — the story content is encrypted and never leaves the enclave in plain text. All nodes must return identical results before proceeding.
+  </Step>
+  <Step title="Privacy fields are derived">
+    The workflow computes the quality tier and threshold from the raw scores, then derives the `metricsHash` and `authorCommitment` cryptographic fields. Raw scores and themes are never included in the on-chain data.
+  </Step>
+  <Step title="Proof is written on-chain">
+    The KeystoneForwarder delivers the signed CRE report to `PrivateVerifiedMetrics.sol` on Base Sepolia. The contract stores the minimal proof fields and emits a `MetricsVerified` event. This transaction is permanently recorded on the blockchain.
+  </Step>
+  <Step title="Full metrics are delivered to Supabase">
+    In parallel, the CRE workflow sends the complete metrics — all scores, themes, word count — to eStories via an encrypted HTTP callback. These are stored in your Supabase record and are visible only to you when you are logged in.
+  </Step>
+  <Step title="Results appear in your story">
+    The `useVerifiedMetrics` hook polls for the proof every 15 seconds while it is pending. Once the proof arrives (typically 1–3 minutes after saving), your story page updates automatically.
+
+    - **You (the author):** see the full `VerifiedMetricsCard` with scores, emotional depth, themes, and progress bars
+    - **Public readers:** see the `VerifiedBadge` with the quality tier label and a "CRE Verified" shield
+  </Step>
+</Steps>
+
+## What you see after verification
+
+<Tabs>
+  <Tab title="Author view">
+    When you are logged in as the story's author, the `VerifiedMetricsCard` component shows:
+
+    - **Quality score** — exact score with a progress bar
+    - **Significance score** — how significant the story is assessed to be
+    - **Emotional depth** — rated 1–5
+    - **Verified themes** — topics and themes detected by Gemini (e.g., "resilience", "family", "growth")
+    - **Word count** — from the verified analysis
+    - **Attestation ID** — the on-chain identifier for this specific CRE proof
+  </Tab>
+  <Tab title="Public view">
+    Anyone visiting your story page sees the `VerifiedBadge`, which shows:
+
+    - A quality tier label: **Developing** (1) / **Fair** (2) / **Good** (3) / **High Quality** (4) / **Exceptional** (5)
+    - A "CRE Verified" shield icon confirming the attestation exists
+    - A "Meets Quality Threshold" indicator if the story scored ≥ 70
+    - No raw scores, no themes, no wallet address
+  </Tab>
+</Tabs>
+
+## Verifying a proof yourself
+
+Because the proof is on-chain, you can verify it independently without relying on eStories at all. Using `cast` (part of Foundry) or any block explorer:
+
+```bash
+cast call 0x158e08BCD918070C1703E8b84a6E2524D2AE5e4c \
+  "getMetrics(bytes32)(bool,uint8,bytes32,bytes32,bytes32,uint256)" \
+  <storyId_as_bytes32> \
+  --rpc-url https://sepolia.base.org
+# Returns: (meetsThreshold, qualityTier, metricsHash, authorCommitment, attestationId, verifiedAt)
+# No raw scores, themes, or wallet addresses are visible
+```
+
+## CRE pipeline at a glance
+
+```
+Story saved
+    │
+    ▼
+/api/cre/trigger
+    │  Validates ownership, creates pending log entry
+    │
+    ▼
+Chainlink DON (ConfidentialHTTPClient)
+    │  Multiple nodes → Gemini AI → consensus required
+    │
+    ├──▶ [On-chain] KeystoneForwarder → PrivateVerifiedMetrics.sol
+    │         qualityTier, meetsThreshold, metricsHash, authorCommitment
+    │
+    └──▶ [Off-chain] /api/cre/callback → Supabase
+              full scores, themes, word count (author-only)
+    │
+    ▼
+useVerifiedMetrics hook (polls every 15s while pending)
+    │
+    ├──▶ Author: VerifiedMetricsCard (full metrics)
+    └──▶ Public: VerifiedBadge (proof only)
+```

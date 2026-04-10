@@ -1,0 +1,95 @@
+---
+title: "Authenticate API requests with Bearer tokens"
+description: "Get a Bearer token via wallet nonce-signing or Google OAuth, then include it in the Authorization header on all API requests. Wallet JWTs expire in 7 days."
+---
+
+Every eStories API route (except `/api/auth/nonce` and `/api/auth/callback`) requires a valid Bearer token on the `Authorization` request header. The platform supports two token types that are accepted interchangeably by `lib/auth.ts`: a custom wallet JWT issued by the login endpoint, and a Supabase session token from the Google OAuth flow.
+
+## Token types
+
+### Wallet JWT
+
+Issued by `POST /api/auth/login` after the user signs a server-generated nonce with their Web3 wallet. The token is a HS256 JWT signed with `JWT_SECRET`, expires after **7 days**, and encodes the user's internal UUID and wallet address.
+
+Store the token in `localStorage` (the `AuthProvider` does this automatically). When the token expires, repeat the nonce → sign → login flow to obtain a new one.
+
+### Supabase session token
+
+Issued by Supabase when the user completes Google OAuth. The `AuthProvider` extracts the access token from the Supabase session and passes it as the Bearer token. Token lifetime is managed by Supabase; the client refreshes it automatically.
+
+## Using a token
+
+Include the token on every request as an `Authorization` header:
+
+```http
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+`validateAuthOrReject` in `lib/auth.ts` tries the Supabase token first, then falls back to the wallet JWT. Both token types resolve to the same internal user UUID, so all ownership checks work identically regardless of how the user authenticated.
+
+## Obtaining a wallet JWT
+
+<Steps>
+  <Step title="Request a nonce">
+    Call `GET /api/auth/nonce` with the wallet address as a query parameter. The server generates a UUID nonce, stores it server-side with a 5-minute expiry, and returns the full message string the user must sign.
+
+    ```bash
+    curl "https://estories.app/api/auth/nonce?address=0xYourWalletAddress"
+    ```
+
+    Response:
+
+    ```json
+    {
+      "message": "Welcome to EStories\n\nSign this message to log in securely.\n\nSite: eStories\nAddress: 0x...\n\nNo transaction · No gas fees · Completely free\n\nNonce: <uuid>\nTimestamp: <ISO>\nExpires: <ISO>",
+      "nonce": "550e8400-e29b-41d4-a716-446655440000"
+    }
+    ```
+  </Step>
+  <Step title="Sign the message">
+    Sign the full `message` string returned above using the connected wallet (e.g., via `signMessage` from Wagmi). This produces a hex signature.
+  </Step>
+  <Step title="Authenticate">
+    Send the wallet address, signed message, and original message string to `POST /api/auth/login`.
+
+    ```bash
+    curl -X POST https://estories.app/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{
+        "address": "0xYourWalletAddress",
+        "signature": "0xSignatureHex",
+        "message": "<full message from step 1>"
+      }'
+    ```
+
+    Response:
+
+    ```json
+    {
+      "success": true,
+      "user": { "id": "uuid", "wallet_address": "0x...", "is_onboarded": false },
+      "wallet_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    }
+    ```
+
+    Use `wallet_token` as your Bearer token on all subsequent requests.
+  </Step>
+</Steps>
+
+<Note>
+  Nonces are one-time use and expire after 5 minutes. If you receive a `401` with `"Invalid nonce"`, request a fresh nonce and repeat the signing step.
+</Note>
+
+## Token expiry and renewal
+
+| Token type | Expiry | Renewal |
+|---|---|---|
+| Wallet JWT | 7 days | Repeat nonce → sign → login |
+| Supabase session | Managed by Supabase | Auto-refreshed by client SDK |
+
+## Error responses
+
+| Status | Body | Cause |
+|---|---|---|
+| `401` | `{ "error": "Unauthorized" }` | Missing, malformed, expired, or invalid token |
+| `403` | `{ "error": "Forbidden" }` | Token is valid but the user does not own the requested resource |

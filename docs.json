@@ -1,122 +1,96 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "eStories",
+  "theme": "almond",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#8a67bb",
+    "light": "#c69658",
+    "dark": "#b4847d"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/805cffc2-5dbd-49c7-bf65-0d55f2addb34.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Oreolion/e_story_dapp"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/Oreolion/e_story_dapp"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "self-hosting"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Features",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "features/voice-and-writing",
+              "features/ai-analysis",
+              "features/local-vault",
+              "features/blockchain-permanence"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Web3 & Blockchain",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "web3/wallet-setup",
+              "web3/smart-contracts",
+              "web3/chainlink-cre",
+              "web3/nft-minting"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Social & Monetization",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "social/community-feed",
+              "social/subscriptions-and-tips",
+              "social/story-collections"
+            ]
+          },
+          {
+            "group": "Security & Privacy",
+            "pages": [
+              "security/encryption-model",
+              "security/authentication",
+              "security/api-security"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Overview",
             "pages": [
-              "api-reference/introduction"
+              "api-reference/overview",
+              "api-reference/authentication"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Endpoints",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api-reference/ai-endpoints",
+              "api-reference/story-endpoints",
+              "api-reference/cre-endpoints",
+              "api-reference/auth-endpoints",
+              "api-reference/social-endpoints",
+              "api-reference/user-endpoints"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

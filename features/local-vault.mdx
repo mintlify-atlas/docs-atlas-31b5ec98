@@ -1,0 +1,104 @@
+---
+title: "Local Vault: client-side encrypted story storage"
+description: "The Local Vault stores your stories in AES-256-GCM encrypted IndexedDB on your device. Your PIN never leaves your browser — eStories cannot read your vault."
+keywords: ["local vault", "encryption", "AES-256-GCM", "IndexedDB", "offline", "PIN", "privacy", "PBKDF2"]
+---
+
+The Local Vault is an optional, privacy-preserving layer of storage built directly into your browser. Stories saved to the vault are encrypted on your device using AES-256-GCM before being written to IndexedDB — your PIN and decryption key never leave your machine, and eStories has no way to read your vault content.
+
+## How the vault works
+
+The vault uses a layered key architecture:
+
+1. You choose a PIN.
+2. Your PIN is run through PBKDF2 (100,000 iterations, SHA-256) with a random salt to produce a **Key Encryption Key (KEK)**.
+3. A random **Data Encryption Key (DEK)** is generated for your account.
+4. The KEK wraps the DEK using AES-KW and stores it in IndexedDB.
+5. Your stories are encrypted with the DEK using AES-256-GCM.
+
+When you lock the vault or sign out, the DEK is cleared from memory. When you unlock, you re-enter your PIN, the KEK is re-derived, and the DEK is unwrapped and held in memory for the session.
+
+Your PIN is never stored anywhere. It is used only to derive the KEK locally.
+
+## Setting up the vault
+
+You can set up the vault during onboarding (it's an optional step) or at any time from **Profile → Vault Settings**.
+
+<Steps>
+  <Step title="Go to Vault Settings">
+    Open your profile by clicking your avatar in the top navigation. Select **Vault Settings**.
+  </Step>
+  <Step title="Choose a PIN">
+    Enter a PIN and confirm it. The PIN can be any length — longer is more secure.
+
+    <Warning>
+      Your PIN cannot be recovered. If you forget it, you will permanently lose access to any stories stored only in the vault. Store your PIN somewhere safe before continuing.
+    </Warning>
+  </Step>
+  <Step title="Confirm setup">
+    Click **Set Up Vault**. eStories generates your DEK, derives your KEK from the PIN, wraps the DEK, and stores the wrapped key in IndexedDB. The vault is immediately unlocked for this session.
+  </Step>
+</Steps>
+
+## Vault states
+
+The vault is always in one of three states:
+
+| State | Meaning |
+|---|---|
+| **Not set up** | No vault exists for your account on this device |
+| **Locked** | The vault exists but the DEK is not in memory — stories cannot be read or written |
+| **Unlocked** | The DEK is in memory — stories can be decrypted and new ones can be saved |
+
+## Unlocking the vault
+
+If the vault is set up but locked (e.g., after a page refresh or sign-in), you'll see a PIN entry prompt when you navigate to a page that uses vault features.
+
+Enter your PIN and click **Unlock**. The vault re-derives the KEK from your PIN, unwraps the DEK, and holds it in memory for the session.
+
+## Dual-write architecture
+
+eStories saves stories in two places:
+
+1. **Cloud (Supabase)** — authoritative. Saved first. AI analysis and social features depend on this record.
+2. **Local vault (IndexedDB)** — additive. Saved after the cloud write succeeds. Non-blocking — a vault write failure does not affect your cloud story.
+
+If your vault is locked or not set up, your story is still saved to the cloud. The vault save is skipped silently.
+
+## Offline access
+
+When your vault is unlocked, stories stored in IndexedDB are available even without an internet connection. You can read them offline. New stories written offline will be saved locally but cannot sync to the cloud until you reconnect.
+
+<Info>
+  The vault uses `window.crypto.subtle`, which requires a secure context. The vault works on `https://` and `localhost` only — not on plain HTTP.
+</Info>
+
+## Changing your PIN
+
+To change your PIN, go to **Profile → Vault Settings** and select **Change PIN**.
+
+You'll need to enter your current PIN to verify ownership. The vault re-wraps your existing DEK with the new PIN-derived KEK — your encrypted stories are not re-encrypted, only the key wrapping changes.
+
+The vault must be set up to change the PIN. It does not need to be currently unlocked, but you will need to provide the correct current PIN.
+
+## Locking the vault
+
+To lock the vault manually, go to **Profile → Vault Settings** and select **Lock Vault**. This immediately clears the DEK from memory. Your encrypted stories remain in IndexedDB; they just cannot be read until you unlock again.
+
+## Sign-out behavior
+
+When you sign out, `clearAllKeys()` is called automatically before the session is cleared. This wipes all DEKs from memory across all accounts on the device. Your encrypted stories remain in IndexedDB — they'll be accessible again after you sign back in and unlock.
+
+## Security tips
+
+<Tip>
+  Use a PIN that is at least 8 characters and not easily guessed. A passphrase (several random words joined together) is stronger than a short numeric PIN.
+</Tip>
+
+<Tip>
+  Write your PIN down and store it physically somewhere secure, such as a locked drawer. There is no "forgot PIN" option — losing your PIN means losing access to vault-only stories.
+</Tip>
+
+<Warning>
+  If you clear your browser data or IndexedDB storage, the vault and all locally stored stories will be deleted. The cloud copy of your stories is unaffected, but vault-only stories (never synced to cloud) cannot be recovered.
+</Warning>

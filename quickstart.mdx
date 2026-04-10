@@ -1,80 +1,144 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with eStories in 5 minutes"
+description: "Create an account, write your first story with AI enhancement, and optionally set up Local Vault encryption and a Web3 wallet for blockchain features."
+keywords: ["eStories quickstart", "getting started", "create account", "write story", "local vault", "web3 wallet", "voice recording"]
 ---
 
-## Get started in three steps
+This guide walks you through creating an eStories account, writing and publishing your first story, and optionally enabling Local Vault encryption and Web3 wallet features. You can complete the core flow in about five minutes — wallet and vault setup are optional extras.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+- A modern browser (Chrome, Firefox, Edge, or Safari). Voice recording requires microphone access.
+- **Optional:** A Web3 wallet (MetaMask or any WalletConnect-compatible wallet) if you want to use blockchain features like NFT minting, USDC subscriptions, or Chainlink CRE verification.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Note>
+  Web3 features are entirely optional. You can sign up with Google and write stories without ever connecting a wallet.
+</Note>
 
-### Step 2: Deploy your changes
+## Create your account
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+eStories supports two sign-in methods. You can link both to a single account later from your profile.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Tabs>
+  <Tab title="Google OAuth">
+    <Steps>
+      <Step title="Open the sign-in modal">
+        Go to [estories.app](https://estories.app) and click **Sign in** in the top navigation bar.
+      </Step>
+      <Step title="Continue with Google">
+        Click **Continue with Google**. You'll be redirected to Google's OAuth consent screen. Approve access to return to eStories.
+      </Step>
+      <Step title="Complete onboarding">
+        After your first sign-in, the onboarding flow launches automatically. Choose a username, then decide whether to set up Local Vault encryption and connect a wallet — both steps are optional and can be done later from your profile.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Web3 wallet">
+    <Steps>
+      <Step title="Open the sign-in modal">
+        Go to [estories.app](https://estories.app) and click **Sign in** in the top navigation bar.
+      </Step>
+      <Step title="Connect your wallet">
+        Click **Connect Wallet**. The RainbowKit modal opens — choose your wallet (MetaMask, Coinbase Wallet, or any WalletConnect-compatible wallet) and approve the connection.
+      </Step>
+      <Step title="Sign the authentication message">
+        Your wallet will prompt you to sign a one-time message. This verifies ownership of the address without creating any on-chain transaction or gas cost. The signature is valid for five minutes.
+      </Step>
+      <Step title="Complete onboarding">
+        Choose a username. You can optionally set up Local Vault encryption during onboarding or return to it from your profile settings later.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+## Write your first story
 
-### Step 3: Go live
+<Steps>
+  <Step title="Navigate to the Record page">
+    Click **Record** in the top navigation bar. The editor opens with two input modes: **Record** (voice) and **Type** (keyboard).
+  </Step>
+  <Step title="Choose your input method">
+    <Tabs>
+      <Tab title="Record by voice">
+        Click the **Record** tab, then click the microphone button to start recording. Speak naturally — ElevenLabs Scribe transcribes your audio in real time. Click the button again to stop. The transcript appears in the editor, ready to edit.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        <Info>
+          Audio files up to 25 MB are accepted. For best transcription quality, record in a quiet environment and speak at a normal pace.
+        </Info>
+      </Tab>
+      <Tab title="Type directly">
+        Click the **Type** tab and write in the text editor. There is no minimum length requirement, but stories shorter than 50 characters will not trigger AI analysis.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Add a title">
+    Enter a title for your story in the title field above the editor. This is required before saving.
+  </Step>
+  <Step title="Enhance with AI">
+    Click **Enhance** to run Google Gemini 2.5 Flash over your text. The AI polishes grammar, improves clarity, and may suggest structural improvements. You can accept, reject, or manually edit the result.
+  </Step>
+  <Step title="Save your story">
+    Click **Save**. The story is saved to Supabase (your cloud account). If Local Vault is enabled and unlocked, a second encrypted copy is written to IndexedDB on your device — this happens in the background and doesn't block the save.
+
+    After saving, automatic AI analysis runs to extract themes, emotions, life domains, entities, and a significance score. This may take a few seconds.
+  </Step>
+  <Step title="Review your story">
+    You're taken to the story detail page. Scroll down to see the AI-extracted insights: themes, emotional tone, detected entities, and actionable craft feedback. These are private and visible only to you.
+  </Step>
+</Steps>
+
+## Set up Local Vault (optional)
+
+Local Vault encrypts your stories on your device using AES-256-GCM. Your PIN is used to derive an encryption key via PBKDF2 (100,000 iterations) — the key exists only in memory while the vault is unlocked and is cleared when you sign out.
+
+<Steps>
+  <Step title="Open vault settings">
+    Go to your **Profile** page and click the **Settings** tab. Find the **Local Vault** section.
+  </Step>
+  <Step title="Set a PIN">
+    Click **Set up vault** and enter a six-digit PIN. Confirm the PIN on the next screen. The vault is now enabled — future story saves will write an encrypted copy to your device automatically.
+
+    <Warning>
+      There is no PIN recovery mechanism. If you forget your PIN, you will lose access to locally encrypted stories. Store your PIN somewhere safe.
+    </Warning>
+  </Step>
+  <Step title="Unlock the vault to read local stories">
+    When you return to eStories after closing the browser, you'll be prompted for your PIN to unlock the vault. Stories saved locally are decrypted in memory only while the vault is unlocked.
+  </Step>
+</Steps>
+
+## Connect a wallet for blockchain features (optional)
+
+Connecting a wallet enables NFT minting, USDC subscriptions, direct tipping, and Chainlink CRE verification for on-chain provenance proofs.
+
+<Steps>
+  <Step title="Open the wallet connection flow">
+    Click your avatar or **Connect Wallet** in the navigation dropdown. The RainbowKit modal opens.
+  </Step>
+  <Step title="Select your wallet and approve">
+    Choose MetaMask, Coinbase Wallet, or any WalletConnect-compatible wallet. Approve the connection in your wallet app. No transaction or gas is required to connect.
+  </Step>
+  <Step title="Switch to Base Sepolia for testnet features">
+    Smart contract features (NFT minting, $STORY token, CRE verification) currently run on Base Sepolia testnet (chain ID 84532). Switch your wallet network to Base Sepolia when prompted.
+  </Step>
+  <Step title="Link wallet to your Google account (optional)">
+    If you signed up with Google and want to link your wallet, go to **Profile → Settings → Linked accounts** and follow the account-linking flow. This gives you a single account accessible by both methods.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Voice and writing" icon="microphone" href="/features/voice-and-writing">
+    Learn more about voice recording, AI transcription, and the enhancement workflow.
+  </Card>
+  <Card title="Local Vault" icon="lock" href="/features/local-vault">
+    Deep dive into how PIN-based encryption works, changing your PIN, and the offline-first architecture.
+  </Card>
+  <Card title="Web3 wallet setup" icon="ethereum" href="/web3/wallet-setup">
+    NFT minting on Base, USDC subscriptions, tipping creators, and Chainlink CRE verification.
+  </Card>
+  <Card title="AI insights" icon="brain" href="/features/ai-analysis">
+    Understand themes, life domains, canonical stories, and weekly AI reflections.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

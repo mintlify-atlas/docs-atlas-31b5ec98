@@ -1,0 +1,281 @@
+---
+title: "AI API endpoints: transcribe, enhance, and analyze"
+description: "Reference for POST /api/ai/transcribe, /enhance, /analyze, and /reflection — ElevenLabs and Gemini-powered endpoints with a shared 10 req/min rate limit."
+---
+
+The eStories AI endpoints expose four capabilities powered by ElevenLabs Scribe (speech-to-text) and Google Gemini 2.5 Flash (text enhancement, cognitive analysis, weekly reflections). All four endpoints require a valid Bearer token and are subject to a 10 requests/minute rate limit per IP.
+
+---
+
+## POST /api/ai/transcribe
+
+Converts an uploaded audio file to text using the ElevenLabs Scribe model (`scribe_v1`). The file must be submitted as `multipart/form-data` under the field name `file`.
+
+**Accepted MIME types:** `audio/webm`, `audio/wav`, `audio/mp3`, `audio/mpeg`, `audio/ogg`, `audio/flac`, `audio/m4a`, `audio/mp4`, `audio/x-m4a`, `audio/aac`, `video/webm`
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="file" type="File" required>
+      Audio file to transcribe. Maximum size: 25 MB. Must be a supported audio MIME type.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="text" type="string">
+      The transcribed text extracted from the audio file.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/ai/transcribe \
+      -H "Authorization: Bearer <token>" \
+      -F "file=@recording.webm"
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | No file provided, or file exceeds 25 MB |
+| `400` | Unsupported MIME type |
+| `422` | Transcription returned an empty result |
+| `502` | ElevenLabs API authentication failure |
+
+---
+
+## POST /api/ai/enhance
+
+Polishes a story text using Gemini 2.5 Flash. The model fixes grammar and spelling, improves flow and vocabulary, and preserves the author's original voice. It does not add fictional content.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="text" type="string" required>
+      Story text to enhance. Maximum length: 50,000 characters.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="text" type="string">
+      The enhanced version of the input text.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/ai/enhance \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{"text": "today i went to the park and it was realy nice..."}'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `text` field missing or empty |
+| `400` | Text exceeds 50,000 characters |
+
+---
+
+## POST /api/ai/analyze
+
+Extracts structured cognitive metadata from a story using Gemini 2.5 Flash. The authenticated user must be the story's author. Content longer than 10,000 characters is truncated at a word boundary before being sent to the model.
+
+Free plan users are limited to **5 analyses per calendar month**. Paid plan users (Storyteller or Creator) receive unlimited analyses and also get `actionable_advice` in the response.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="storyId" type="string" required>
+      UUID of the story to analyze. The authenticated user must own this story.
+    </ParamField>
+
+    <ParamField body="storyText" type="string" required>
+      Full text content of the story. Minimum 50 characters.
+    </ParamField>
+
+    <ParamField body="storyType" type="string">
+      Optional hint that adjusts the analysis prompt. One of: `personal_journal`, `historical_narrative`, `geopolitical_analysis`, `cultural_tale`, `creative_nonfiction`.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="metadata" type="object">
+      <Expandable title="metadata properties">
+        <ResponseField name="themes" type="string[]">
+          1–5 key themes extracted from the story, lowercase (e.g., `["growth", "family"]`).
+        </ResponseField>
+        <ResponseField name="emotional_tone" type="string">
+          One of: `reflective`, `joyful`, `anxious`, `hopeful`, `melancholic`, `grateful`, `frustrated`, `peaceful`, `excited`, `uncertain`, `neutral`.
+        </ResponseField>
+        <ResponseField name="life_domain" type="string">
+          One of: `work`, `relationships`, `health`, `identity`, `growth`, `creativity`, `spirituality`, `family`, `adventure`, `learning`, `general`.
+        </ResponseField>
+        <ResponseField name="intensity_score" type="number">
+          0.0–1.0. How emotionally charged the story is.
+        </ResponseField>
+        <ResponseField name="significance_score" type="number">
+          0.0–1.0. How important this event is to the author's life story or the topic explored.
+        </ResponseField>
+        <ResponseField name="people_mentioned" type="string[]">
+          Proper names of people mentioned in the story.
+        </ResponseField>
+        <ResponseField name="places_mentioned" type="string[]">
+          Specific locations mentioned in the story.
+        </ResponseField>
+        <ResponseField name="time_references" type="string[]">
+          Time references found in the story (e.g., `"last summer"`, `"when I was 12"`).
+        </ResponseField>
+        <ResponseField name="brief_insight" type="string">
+          A single compassionate sentence about the story's meaning. Up to 500 characters.
+        </ResponseField>
+        <ResponseField name="actionable_advice" type="string | null">
+          A practical suggestion based on the story's content. Present for paid plan users only; `null` for free plan.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="insight" type="string">
+      Same value as `metadata.brief_insight`, surfaced at the top level for convenience.
+    </ResponseField>
+
+    <ResponseField name="plan" type="string">
+      The user's current plan: `"free"`, `"storyteller"`, or `"creator"`.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/ai/analyze \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "storyId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        "storyText": "Today I reconciled with my brother after three years...",
+        "storyType": "personal_journal"
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Body | Cause |
+|---|---|---|
+| `400` | `"Missing required fields: storyId and storyText"` | Missing body fields |
+| `400` | `"Story text must be at least 50 characters"` | Content too short |
+| `403` | `"Forbidden"` | Authenticated user does not own the story |
+| `403` | `{ "error": "...", "code": "PLAN_LIMIT_REACHED" }` | Free plan monthly limit (5) reached |
+| `409` | `"Analysis already in progress for this story"` | Concurrent analysis detected |
+
+---
+
+## GET /api/ai/reflection
+
+Returns the authenticated user's stored weekly reflections, ordered newest first.
+
+<Warning>
+  Weekly reflections require a Storyteller or Creator subscription plan. Free plan users receive `403` with `"code": "PLAN_REQUIRED"`.
+</Warning>
+
+<Tabs>
+  <Tab title="Query parameters">
+    <ParamField query="limit" type="number">
+      Maximum number of reflections to return. Defaults to `5`.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="reflections" type="object[]">
+      Array of weekly reflection records, newest first.
+      <Expandable title="reflection object">
+        <ResponseField name="id" type="string">
+          UUID of the reflection record.
+        </ResponseField>
+        <ResponseField name="reflection_text" type="string">
+          The 2–3 paragraph reflection generated by Gemini. Up to 2,000 characters.
+        </ResponseField>
+        <ResponseField name="themes_identified" type="string[]">
+          Up to 5 dominant themes found across the week's stories.
+        </ResponseField>
+        <ResponseField name="dominant_tone" type="string">
+          The dominant emotional tone across the week.
+        </ResponseField>
+        <ResponseField name="dominant_domain" type="string">
+          The dominant life domain across the week.
+        </ResponseField>
+        <ResponseField name="week_start" type="string">
+          ISO 8601 date — Sunday that opened this reflection week.
+        </ResponseField>
+        <ResponseField name="week_end" type="string">
+          ISO 8601 date — Saturday that closed this reflection week.
+        </ResponseField>
+        <ResponseField name="created_at" type="string">
+          ISO 8601 datetime when this reflection was generated.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="canGenerate" type="boolean">
+      `true` if the user has not yet generated a reflection for the current week.
+    </ResponseField>
+
+    <ResponseField name="currentWeekStart" type="string">
+      ISO 8601 date of the current week's Sunday.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl "https://estories.app/api/ai/reflection?limit=3" \
+      -H "Authorization: Bearer <token>"
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## POST /api/ai/reflection
+
+Generates a new weekly reflection from the user's last 7 days of stories. Limited to **one reflection per calendar week**. Canonical stories (marked as key moments) are weighted 2× in the analysis.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="userWallet" type="string" required>
+      The authenticated user's wallet address (used for attribution in the reflection record).
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="reflection" type="object">
+      The newly created reflection record. Same shape as reflection objects in GET.
+    </ResponseField>
+
+    <ResponseField name="storiesAnalyzed" type="number">
+      Number of stories from the past 7 days that were included in the analysis.
+    </ResponseField>
+
+    <ResponseField name="canonicalWeight" type="number">
+      Cumulative canonical weight applied (each canonical story adds 2.0).
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/ai/reflection \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{"userWallet": "0xYourWalletAddress"}'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `userWallet` missing from request body |
+| `403` | Subscription plan does not include weekly reflections |
+| `429` | Reflection already generated this week — `nextAvailable` ISO date included in response |

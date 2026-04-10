@@ -1,0 +1,91 @@
+---
+title: "Blockchain permanence: mint and immortalize your stories"
+description: "Compile stories into digital books, upload content to IPFS, and mint ERC721 NFTs on Base L2 to create tamper-proof, permanent records of your writing."
+keywords: ["NFT", "mint", "blockchain", "Base", "IPFS", "Pinata", "ERC721", "story book", "$STORY token", "Web3"]
+---
+
+eStories lets you compile your stories into a digital book and mint it as an NFT on Base (Ethereum L2). Once minted, the book's content lives on IPFS — decentralized and permanent — with an on-chain proof of ownership that no one can alter or delete.
+
+<Note>
+  NFT minting is currently on **Base Sepolia testnet**. The StoryNFT contract (`0x6D37ebc5...`) is a test deployment. Production minting on Base mainnet will be available in a future release.
+</Note>
+
+## What blockchain permanence means
+
+A minted book is an ERC721 token on the Base blockchain. The token references an IPFS URI containing your book's metadata and content. Because IPFS is content-addressed, the content cannot be changed after minting — the hash in the token URI is a permanent fingerprint of what you published.
+
+This gives your writing:
+- **Tamper-proof provenance** — on-chain proof that you published specific content at a specific time
+- **Decentralized storage** — content is on IPFS, not a company's server
+- **True ownership** — the NFT is in your wallet, not held on a platform
+
+## Requirements
+
+Before minting, make sure you have:
+
+- A Web3 wallet connected (MetaMask or any WalletConnect-compatible wallet)
+- Sufficient Base Sepolia ETH to cover the mint fee (0.001 ETH) plus gas
+- At least one published story to include in the book
+
+## Book creation and minting flow
+
+<Steps>
+  <Step title="Compile stories into a book">
+    Go to your library and select the stories you want to include. Give the book a title and an optional description. You can include any number of your published stories.
+  </Step>
+  <Step title="Upload content to IPFS">
+    When you initiate minting, the book's content is uploaded to IPFS via Pinata. This produces a content hash (CID) that becomes part of the token URI. This step happens automatically before the on-chain transaction.
+  </Step>
+  <Step title="Approve the mint transaction">
+    Your wallet will prompt you to confirm a transaction to the StoryNFT contract. The transaction includes the IPFS URI and the 0.001 ETH mint fee. Review and confirm.
+  </Step>
+  <Step title="Wait for confirmation">
+    The transaction is submitted to Base Sepolia. A "Minting your book…" notification appears while the transaction is pending. Once confirmed on-chain, you'll see a success notification.
+  </Step>
+  <Step title="View your minted book">
+    Your minted book appears in your profile and library. The NFT token ID and transaction hash are recorded.
+  </Step>
+</Steps>
+
+For a detailed step-by-step guide including wallet setup and troubleshooting, see [NFT minting guide](/web3/nft-minting).
+
+## Smart contract details
+
+| Property | Value |
+|---|---|
+| Contract | StoryNFT |
+| Standard | ERC721 |
+| Address (Base Sepolia) | `0x6D37ebc5...` |
+| Mint fee | 0.001 ETH |
+| Royalties | ERC2981 |
+| Network | Base Sepolia (chain ID: 84532) |
+
+The contract uses OpenZeppelin AccessControl and supports ERC2981 royalties, meaning secondary sales can include a royalty payment to the original creator.
+
+## IPFS and Pinata
+
+Before a mint transaction is submitted, your book's content is uploaded to IPFS using Pinata. The resulting IPFS CID is embedded in the token URI passed to the contract.
+
+This means:
+- The content is stored on a decentralized network, not on eStories servers
+- The CID is a cryptographic hash — if the content changes, the hash changes
+- Even if eStories shut down, your content would remain accessible via IPFS
+
+## $STORY token
+
+eStories has an ERC20 `$STORY` token (`0xf9eDD76B...`) designed for tipping creators, unlocking paywalled content, and paying NFT mint fees.
+
+<Info>
+  The $STORY token is currently on testnet only. Token features in the UI show as **Coming soon** and are not functional until eStories reaches 100+ users on mainnet. Subscriptions and tipping currently use USDC.
+</Info>
+
+Once the token launches on mainnet, you'll be able to:
+- Tip writers directly with $STORY
+- Unlock paywalled stories
+- Pay mint fees with $STORY instead of ETH
+
+## Base Sepolia vs. mainnet
+
+All current smart contract activity uses Base Sepolia testnet. Testnet ETH has no real-world value and can be obtained from Base Sepolia faucets.
+
+When production minting launches on Base mainnet, your wallet will need real ETH on Base. The UI will clearly indicate which network is active. Do not send mainnet ETH to Sepolia contracts.

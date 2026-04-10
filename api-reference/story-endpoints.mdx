@@ -1,0 +1,249 @@
+---
+title: "Story and collection API endpoints"
+description: "API reference for saving stories, managing story collections, and uploading audio to IPFS — the core content management endpoints."
+---
+
+These endpoints handle the full lifecycle of story content: writing a new entry, organizing stories into collections, and persisting media files on IPFS via Pinata. All endpoints require a valid Bearer token.
+
+---
+
+## POST /api/journal/save
+
+Saves a new story to the `stories` table in Supabase, then fires two background tasks (fire-and-forget, non-blocking): an AI analysis request (`POST /api/ai/analyze`) and a CRE verification request (`POST /api/cre/trigger`). Both background tasks inherit the caller's authorization token and do not affect the save response.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="content" type="string" required>
+      Story body text. Must not be empty or whitespace-only.
+    </ParamField>
+
+    <ParamField body="title" type="string">
+      Story title. Defaults to `"Journal Entry <date>"` if omitted.
+    </ParamField>
+
+    <ParamField body="mood" type="string">
+      Author-selected mood. Defaults to `"neutral"` if omitted.
+    </ParamField>
+
+    <ParamField body="tags" type="string[]">
+      Array of string tags. Defaults to `[]`.
+    </ParamField>
+
+    <ParamField body="hasAudio" type="boolean">
+      `true` if an audio recording accompanies this entry. Defaults to `false`.
+    </ParamField>
+
+    <ParamField body="audioUrl" type="string">
+      URL of the associated audio file (typically an IPFS URL from `/api/ipfs/upload`). Optional.
+    </ParamField>
+
+    <ParamField body="parentStoryId" type="string">
+      UUID of an existing story that this entry continues. Optional — omit for standalone stories.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="success" type="boolean">
+      `true` on success.
+    </ResponseField>
+
+    <ResponseField name="data" type="object">
+      The newly created story record from Supabase.
+      <Expandable title="story fields">
+        <ResponseField name="id" type="string">
+          UUID of the created story.
+        </ResponseField>
+        <ResponseField name="author_id" type="string">
+          UUID of the authenticated user.
+        </ResponseField>
+        <ResponseField name="author_wallet" type="string">
+          Wallet address of the author.
+        </ResponseField>
+        <ResponseField name="title" type="string">
+          Story title.
+        </ResponseField>
+        <ResponseField name="content" type="string">
+          Story body text.
+        </ResponseField>
+        <ResponseField name="mood" type="string">
+          Mood value.
+        </ResponseField>
+        <ResponseField name="tags" type="string[]">
+          Tags array.
+        </ResponseField>
+        <ResponseField name="has_audio" type="boolean">
+          Whether an audio recording is attached.
+        </ResponseField>
+        <ResponseField name="audio_url" type="string | null">
+          URL of the audio file, if any.
+        </ResponseField>
+        <ResponseField name="likes" type="number">
+          Like count, initialized to `0`.
+        </ResponseField>
+        <ResponseField name="created_at" type="string">
+          ISO 8601 creation timestamp.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="message" type="string">
+      Human-readable confirmation message.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/journal/save \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "title": "A walk in the rain",
+        "content": "The storm came in just after noon...",
+        "mood": "reflective",
+        "tags": ["nature", "solitude"],
+        "hasAudio": false
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `content` is missing or empty |
+| `404` | Authenticated user record not found in the database |
+
+---
+
+## GET /api/stories/collections
+
+Returns all story collections owned by the authenticated user, ordered by `updated_at` descending.
+
+<Tabs>
+  <Tab title="Response">
+    <ResponseField name="collections" type="object[]">
+      Array of collection records. Returns `[]` if the user has no collections.
+      <Expandable title="collection fields">
+        <ResponseField name="id" type="string">
+          UUID of the collection.
+        </ResponseField>
+        <ResponseField name="title" type="string">
+          Collection title.
+        </ResponseField>
+        <ResponseField name="description" type="string | null">
+          Optional description.
+        </ResponseField>
+        <ResponseField name="author_id" type="string">
+          UUID of the owning user.
+        </ResponseField>
+        <ResponseField name="is_public" type="boolean">
+          Whether the collection is publicly visible.
+        </ResponseField>
+        <ResponseField name="story_count" type="number">
+          Number of stories in the collection.
+        </ResponseField>
+        <ResponseField name="updated_at" type="string">
+          ISO 8601 last-updated timestamp.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl https://estories.app/api/stories/collections \
+      -H "Authorization: Bearer <token>"
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## POST /api/stories/collections
+
+Creates a new story collection for the authenticated user. Returns `201 Created` on success.
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="title" type="string" required>
+      Collection title. Must be a non-empty string, maximum 200 characters.
+    </ParamField>
+
+    <ParamField body="description" type="string">
+      Optional description for the collection. Trimmed before storage.
+    </ParamField>
+
+    <ParamField body="is_public" type="boolean">
+      Whether the collection is publicly visible. Defaults to `false`.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="collection" type="object">
+      The newly created collection record. Same shape as collection objects returned by GET.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    curl -X POST https://estories.app/api/stories/collections \
+      -H "Authorization: Bearer <token>" \
+      -H "Content-Type: application/json" \
+      -d '{"title": "Letters to my future self", "is_public": false}'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | `title` is missing, empty, or exceeds 200 characters |
+
+---
+
+## POST /api/ipfs/upload
+
+Uploads a file or JSON metadata blob to IPFS via Pinata. The response contains the IPFS content identifier (CID) and the resolved gateway URL.
+
+<Note>
+  You can upload either a `file` (binary) or a `metadata` JSON string — not both in the same request. For NFT minting, upload the image first, then upload the metadata JSON containing the image's IPFS URL.
+</Note>
+
+<Tabs>
+  <Tab title="Request">
+    <ParamField body="file" type="File">
+      Binary file to upload. Maximum size: 50 MB. Allowed MIME types: `image/*`, `audio/*`, `application/json`.
+    </ParamField>
+
+    <ParamField body="metadata" type="string">
+      Raw JSON string to upload as `metadata.json`. Used for NFT metadata blobs. Mutually exclusive with `file`.
+    </ParamField>
+  </Tab>
+  <Tab title="Response">
+    <ResponseField name="hash" type="string">
+      The IPFS CID (content identifier) assigned by Pinata.
+    </ResponseField>
+
+    <ResponseField name="url" type="string">
+      Full gateway URL for the uploaded content, formed from `NEXT_PUBLIC_IPFS_GATEWAY` + CID.
+    </ResponseField>
+  </Tab>
+  <Tab title="curl">
+    ```bash
+    # Upload an image file
+    curl -X POST https://estories.app/api/ipfs/upload \
+      -H "Authorization: Bearer <token>" \
+      -F "file=@cover.png"
+
+    # Upload JSON metadata
+    curl -X POST https://estories.app/api/ipfs/upload \
+      -H "Authorization: Bearer <token>" \
+      -F 'metadata={"name":"My Story Book","image":"ipfs://Qm..."}'
+    ```
+  </Tab>
+</Tabs>
+
+**Error responses**
+
+| Status | Cause |
+|---|---|
+| `400` | Neither `file` nor `metadata` provided |
+| `400` | File exceeds 50 MB |
+| `400` | MIME type not in the allowed list (`image/*`, `audio/*`, `application/json`) |

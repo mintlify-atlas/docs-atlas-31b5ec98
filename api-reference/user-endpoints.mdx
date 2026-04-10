@@ -1,0 +1,109 @@
+---
+title: "User profile API endpoints"
+description: "Fetch and update eStories user profiles including display name, avatar, bio, wallet address, badges, story count, and follower statistics."
+---
+
+The user profile endpoints let you read and update the authenticated user's profile data. The `GET` endpoint also accepts a `userId` query parameter to fetch any public profile on the platform. Profile updates are restricted to your own account.
+
+## GET /api/user/profile
+
+Fetch a user profile. Defaults to the authenticated user when no `userId` is provided.
+
+**Auth:** Required
+
+**Query parameters:**
+
+<ParamField query="userId" type="string">
+  UUID of the user whose profile to fetch. Omit to fetch your own profile.
+</ParamField>
+
+**Response:**
+
+<ResponseField name="success" type="boolean">
+  `true` on success
+</ResponseField>
+<ResponseField name="data" type="object">
+  User profile object
+  <Expandable title="profile fields">
+    <ResponseField name="id" type="string">User UUID</ResponseField>
+    <ResponseField name="name" type="string">Display name</ResponseField>
+    <ResponseField name="username" type="string">Unique username</ResponseField>
+    <ResponseField name="email" type="string">Email address (own profile only)</ResponseField>
+    <ResponseField name="avatar" type="string">Avatar URL</ResponseField>
+    <ResponseField name="wallet_address" type="string">Connected wallet address (0x...)</ResponseField>
+    <ResponseField name="bio" type="string">Profile bio text</ResponseField>
+    <ResponseField name="badges" type="array">Array of earned badge identifiers</ResponseField>
+    <ResponseField name="auth_provider" type="string">Auth method: `google` or `wallet`</ResponseField>
+    <ResponseField name="is_onboarded" type="boolean">Whether the user has completed onboarding</ResponseField>
+    <ResponseField name="followers_count" type="number">Number of followers</ResponseField>
+    <ResponseField name="stats" type="object">
+      <Expandable title="stats fields">
+        <ResponseField name="stories" type="number">Total story count</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="joinDate" type="string">ISO 8601 account creation timestamp</ResponseField>
+    <ResponseField name="lastActive" type="string">ISO 8601 last active timestamp</ResponseField>
+  </Expandable>
+</ResponseField>
+
+```bash
+# Fetch your own profile
+curl https://estories.app/api/user/profile \
+  -H "Authorization: Bearer <token>"
+
+# Fetch another user's profile
+curl "https://estories.app/api/user/profile?userId=uuid-here" \
+  -H "Authorization: Bearer <token>"
+```
+
+**Error responses:**
+
+| Status | Meaning |
+|--------|---------|
+| 401 | Missing or invalid Bearer token |
+| 404 | User not found |
+| 500 | Internal server error |
+
+---
+
+## PUT /api/user/profile
+
+Update the authenticated user's profile fields. You can update any subset of fields — omitted fields are left unchanged.
+
+**Auth:** Required
+
+**Request body:**
+
+<ParamField body="name" type="string">
+  Display name
+</ParamField>
+<ParamField body="bio" type="string">
+  Profile bio (plain text)
+</ParamField>
+<ParamField body="avatar" type="string">
+  URL of the avatar image (upload to IPFS first via `POST /api/ipfs/upload`, then use the returned URL)
+</ParamField>
+
+**Response:**
+
+<ResponseField name="success" type="boolean">
+  `true` on success
+</ResponseField>
+<ResponseField name="data" type="object">
+  Updated profile object (same shape as GET response)
+</ResponseField>
+
+```bash
+curl -X PUT https://estories.app/api/user/profile \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Remi Adedeji",
+    "bio": "Storyteller, builder, and Web3 native.",
+    "avatar": "https://ipfs.io/ipfs/Qm..."
+  }'
+```
+
+<Tip>
+  To update your avatar, first upload the image file using `POST /api/ipfs/upload`, then pass the returned IPFS URL as the `avatar` field in the profile update.
+</Tip>

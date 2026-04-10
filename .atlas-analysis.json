@@ -1,0 +1,122 @@
+{
+  "projectType": "saas",
+  "projectName": "eStories",
+  "projectDescription": "A privacy-preserving, AI-powered Web3 storytelling platform that transforms voice and written narratives into encrypted, verifiable, permanently preserved stories on Base L2.",
+  "theme": "almond",
+  "primaryColor": "#8a67bb",
+  "lightColor": "#c69658",
+  "darkColor": "#b4847d",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "self-hosting"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/voice-and-writing",
+              "features/ai-analysis",
+              "features/local-vault",
+              "features/blockchain-permanence"
+            ]
+          },
+          {
+            "group": "Web3 & Blockchain",
+            "pages": [
+              "web3/wallet-setup",
+              "web3/smart-contracts",
+              "web3/chainlink-cre",
+              "web3/nft-minting"
+            ]
+          },
+          {
+            "group": "Social & Monetization",
+            "pages": [
+              "social/community-feed",
+              "social/subscriptions-and-tips",
+              "social/story-collections"
+            ]
+          },
+          {
+            "group": "Security & Privacy",
+            "pages": [
+              "security/encryption-model",
+              "security/authentication",
+              "security/api-security"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api-reference/ai-endpoints",
+              "api-reference/story-endpoints",
+              "api-reference/cre-endpoints",
+              "api-reference/auth-endpoints",
+              "api-reference/social-endpoints",
+              "api-reference/user-endpoints"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Voice-to-text storytelling via ElevenLabs Scribe with AI transcription",
+    "AI story enhancement and cognitive analysis via Google Gemini 2.5 Flash",
+    "Client-side AES-256-GCM encryption (Local Vault) using Web Crypto API",
+    "Chainlink CRE verifiable AI metrics with privacy-preserving on-chain proofs",
+    "Dual authentication: Google OAuth and Web3 wallet (RainbowKit + Wagmi)",
+    "NFT story book minting on Base L2 (ERC721, 0.001 ETH mint fee)",
+    "ERC20 $STORY token and USDC subscription monetization",
+    "Social features: likes, follows, tips, comments, community feed",
+    "Story collections and curated series for archiving",
+    "Contribution heatmap, streaks, and AI-generated weekly reflections"
+  ],
+  "publicApiSurface": [
+    "POST /api/ai/transcribe — Convert audio to text (ElevenLabs Scribe, max 25MB)",
+    "POST /api/ai/enhance — AI text enhancement via Gemini (max 50K chars)",
+    "POST /api/ai/analyze — Extract cognitive metadata (themes, emotions, craft feedback)",
+    "GET/POST /api/ai/reflection — Weekly AI reflection generation",
+    "POST /api/journal/save — Save story, triggers AI analysis",
+    "GET/POST/DELETE /api/stories/collections — Story collections CRUD",
+    "POST /api/cre/trigger — Trigger Chainlink CRE verification workflow",
+    "POST /api/cre/callback — DON callback receiver for CRE metrics",
+    "GET /api/cre/check — Read verified metrics (author: full, public: proof only)",
+    "GET /api/auth/nonce — Generate wallet signing nonce",
+    "POST /api/auth/login — Wallet authentication via nonce + signature",
+    "GET /api/auth/callback — OAuth callback handler",
+    "POST /api/auth/onboarding — Complete new user onboarding",
+    "POST /api/social/like — Like/unlike a story (atomic toggle)",
+    "POST /api/social/follow — Follow/unfollow a user",
+    "POST /api/tip — Send creator tip",
+    "POST /api/paywall — Unlock paywalled content",
+    "GET/PUT /api/user/profile — Fetch or update user profile",
+    "POST /api/ipfs/upload — Upload to IPFS via Pinata (max 50MB)",
+    "useVault() — Vault lifecycle hook (setup/unlock/lock/changePin)",
+    "useLocalStories() — Encrypted CRUD via IndexedDB (reactive)",
+    "useVerifiedMetrics() — CRE metrics + proof polling hook",
+    "useStoryNFT() — NFT minting hook (mintBook)",
+    "useStoryProtocol() — Tips and paywall contract hook",
+    "useEStoryToken() — $STORY token balance and approval hook"
+  ]
+}
